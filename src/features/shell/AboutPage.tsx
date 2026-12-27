@@ -129,7 +129,7 @@ export default function AboutPage() {
     { label: 'Log reader', value: <Text size="sm">{reader}</Text>, span: 2 },
     {
       label: 'Served from',
-      value: DEMO_BUILD ? 'GitHub Pages (the online demo)' : `${location.origin}${location.pathname}`,
+      value: DEMO_BUILD ? `${location.origin} (the online demo)` : `${location.origin}${location.pathname}`,
       span: 2,
       mono: !DEMO_BUILD,
     },

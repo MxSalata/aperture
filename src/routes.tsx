@@ -51,7 +51,7 @@ const ProductionsPage = lazy(() => import('./features/interop/ProductionsPage'))
 const ProductionPage = lazy(() => import('./features/interop/ProductionPage'));
 
 // Hash routing lets the same bundle run from any path without server-side rewrites
-// (GitHub Pages, IRIS serving /aperture/); browser routing is used behind nginx / Vite.
+// (the online demo, IRIS serving /aperture/); browser routing is used behind nginx / Vite.
 const useHash = import.meta.env.VITE_HASH_ROUTER === '1';
 const basename = useHash ? '' : import.meta.env.BASE_URL.replace(/\/$/, '');
 const createRouter = useHash ? createHashRouter : createBrowserRouter;

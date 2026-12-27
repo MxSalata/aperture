@@ -128,7 +128,7 @@ One container: the official IRIS Community 2026.2 image with Aperture installed 
 docker run -d --name aperture -p 127.0.0.1:52773:52773 ghcr.io/mxsalata/aperture
 ```
 
-Then open http://localhost:52773/aperture/index.html and sign in as `_SYSTEM` (or `SuperUser`) with `SYS`, the image's demonstration password. For anything but a try-out, give the container a password of its own with `-e IRIS_PASSWORD=...`: it becomes the password of the image's accounts at the container's first start, and a restart keeps any password changed in IRIS since. To keep it running with a password of its own, use [Docker Compose](https://github.com/MxSalata/aperture#docker-compose).
+Then open http://localhost:52773/aperture/index.html and sign in as `_SYSTEM` (or `SuperUser`) with `SYS`, the image's demonstration password. For anything but a try-out, give the container a password of its own with `-e IRIS_PASSWORD=...`: it becomes the password of the accounts people sign in with (`_SYSTEM`, `SuperUser`, `Admin` and the others that are enabled) at the container's first start, and a restart keeps any password changed in IRIS since. One account keeps the image's own: `CSPSystem`, which the Web Gateway inside the container signs in with. It holds no role, and the SysAdmin API refuses it (403). To keep it running with a password of its own, use [Docker Compose](https://github.com/MxSalata/aperture#docker-compose).
 
 CI publishes the image only after checking it against the SysAdmin API: with a password set at start, across a restart, and with the demonstration password. `latest` and an immutable `main-<sha>` tag come from `main` (the version's tag once, when it is new), `edge` from a feature branch.
 
@@ -232,7 +232,7 @@ docker compose -f docker-compose.build.yml up --build
 - http://localhost:52773/aperture/index.html - Aperture served by IRIS itself (the committed `www/` build, refreshed with `npm run build:www`)
 - Sign in as `_SYSTEM` with `IRIS_PASSWORD` from `.env`, or with `SYS` when none is set.
 
-The `iris` service is built from [`docker/iris/Dockerfile`](docker/iris/Dockerfile) on top of `intersystems/iris-community:2026.2`, pinned by digest (`sha256:cd2ebcab…50bdaa`, Build 221U). The portal image pins `node:22-alpine` and `nginx:1.30-alpine` by digest, and CI pins every GitHub Action to a commit. At build time [`docker/iris/init.script`](docker/iris/init.script) fetches the InterSystems Package Manager from the community registry (installer 0.10.9, checked against its SHA-256) and installs Aperture through its own IPM package (`zpm "load"` of [`module.xml`](module.xml)): the built portal is copied into the instance's manager directory (`mgr/aperture/`), the `/aperture` web application is created, the `/api/aperture` log reader ([`Aperture.API`](ipm/cls/Aperture/API.cls) over [`Aperture.Logs`](ipm/cls/Aperture/Logs.cls), Embedded Python) is created, and [`Aperture.Installer`](ipm/cls/Aperture/Installer.cls), also Embedded Python, enables `/api/admin` with password + JWT authentication. The build log ends with the installer's readiness report; you can print it again at any time:
+The `iris` service is built from [`docker/iris/Dockerfile`](docker/iris/Dockerfile) on top of `intersystems/iris-community:2026.2`, pinned by digest (`sha256:cd2ebcab…50bdaa`, Build 221U). The portal image pins `node:22-alpine` and `nginx:1.31-alpine` by digest, and CI pins every GitHub Action to a commit. At build time [`docker/iris/init.script`](docker/iris/init.script) fetches the InterSystems Package Manager from the community registry (installer 0.10.9, checked against its SHA-256) and installs Aperture through its own IPM package (`zpm "load"` of [`module.xml`](module.xml)): the built portal is copied into the instance's manager directory (`mgr/aperture/`), the `/aperture` web application is created, the `/api/aperture` log reader ([`Aperture.API`](ipm/cls/Aperture/API.cls) over [`Aperture.Logs`](ipm/cls/Aperture/Logs.cls), Embedded Python) is created, and [`Aperture.Installer`](ipm/cls/Aperture/Installer.cls), also Embedded Python, enables `/api/admin` with password + JWT authentication. The build log ends with the installer's readiness report; you can print it again at any time:
 
 ```bash
 docker exec aperture iris session IRIS -U USER "##class(Aperture.Installer).Doctor()"   # aperture-iris when built from the sources
@@ -291,7 +291,7 @@ Other scripts:
 
 | Endpoint | What Aperture uses it for |
 | --- | --- |
-| `/aperture` | the portal's static files, served by IRIS (or by nginx, or by GitHub Pages for the demo) |
+| `/aperture` | the portal's static files, served by IRIS (or by nginx, or by Cloudflare for the demo) |
 | `/api/admin` | SysAdmin API v2: administration, sign-in (JWT, or HTTP Basic where JWT is off) and the account's privileges |
 | `/api/monitor` | host CPU, memory and disk, licence use and the interoperability metrics |
 | `/api/mgmnt` | the instance's REST applications and the routes their dispatch classes declare |
@@ -321,7 +321,7 @@ The portal and the APIs share an origin (the SysAdmin API sends no CORS headers,
 
 - **Only your own tokens.** The portal holds the tokens IRIS gave you, in the browser tab's sessionStorage for the tab's life, and ends the session as soon as IRIS refuses them. The password a JWT session gives for the applications that take a password only (the log reader, REST services and SQL) stays in the tab's memory.
 - **A small footprint on the instance.** At run time the package writes nothing but its own wording index, two tables in its namespace; the log reader only reads, in bounded windows, the files IRIS itself writes. At install time it creates its two web applications and enables password and JWT authentication on `/api/admin`: review that before installing on an existing instance.
-- **No script but the portal's own.** Every page carries a Content-Security-Policy, as a header behind nginx and in the page itself when IRIS or GitHub Pages serves it, that admits scripts from the portal's own files only and calls to its own origin only.
+- **No script but the portal's own.** Every page carries a Content-Security-Policy, as a header behind nginx and in the page itself when IRIS serves it, that admits scripts from the portal's own files only and calls to its own origin only.
 - **Run it behind TLS.** IRIS's web server and the nginx here speak plain HTTP.
 
 ## Contest technology bonuses
