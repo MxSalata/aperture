@@ -61,12 +61,18 @@ ClassMethod Allowed() As %Boolean
 /// A JSON error with the HTTP status the client can act on (401 is the web server's own).
 ClassMethod Refuse(code As %Integer, message As %String) As %Status
 {
-    Set %response.Status = $Case(code, 400: "400 Bad Request", 403: "403 Forbidden", 404: "404 Not Found", : code_" Error")
+    Set %response.Status = $Case(code, 400: "400 Bad Request", 403: "403 Forbidden", 404: "404 Not Found", 503: "503 Service Unavailable", : code_" Error")
     Set error = {}
     Set error.error = message
     Set error.status = code
     Write error.%ToJSON()
     Quit $$$OK
+}
+
+/// Digits only, and few enough that arithmetic on them cannot overflow ("1e400" is <MAXNUMBER>).
+ClassMethod WholeNumber(value As %String) As %Boolean
+{
+    Quit value?1.15N
 }
 
 ClassMethod Info() As %Status
@@ -115,10 +121,11 @@ ClassMethod Read() As %Status
 {
     If '..Allowed() Quit ..Refuse(403, "Requires "_..#RESOURCE_":USE")
     Set file = $Get(%request.Data("file", 1))
-    Set before = +$Get(%request.Data("before", 1))
-    Set bytes = +$Get(%request.Data("bytes", 1))
+    Set before = $Get(%request.Data("before", 1), 0)
+    Set bytes = $Get(%request.Data("bytes", 1), 0)
     If file = "" Quit ..Refuse(400, "file is required: the id of a catalogued log file (GET /logs)")
     Set path = ##class(Aperture.Logs).PathOf(file)
+    If '..WholeNumber(before) || '..WholeNumber(bytes) Quit ..Refuse(400, "before and bytes are whole numbers, of 15 digits at most")
     If path = "" Quit ..Refuse(404, "Not a catalogued log file: "_file)
     Write ##class(Aperture.Logs).Window(path, before, bytes)
     Quit $$$OK
@@ -156,9 +163,10 @@ ClassMethod Similar() As %Status
     If '..Allowed() Quit ..Refuse(403, "Requires "_..#RESOURCE_":USE")
     Set file = $Get(%request.Data("file", 1))
     Set offset = $Get(%request.Data("offset", 1))
-    Set limit = +$Get(%request.Data("limit", 1))
+    Set limit = $Get(%request.Data("limit", 1), 0)
     If file = "" Quit ..Refuse(400, "file is required: the id of a catalogued log file (GET /logs)")
-    If (offset = "") || (offset '= +offset) || (offset < 0) Quit ..Refuse(400, "offset is required: the byte offset of the entry's stamped line (GET /logs/read answers them)")
+    If '..WholeNumber(offset) Quit ..Refuse(400, "offset is required: the byte offset of the entry's stamped line (GET /logs/read answers them)")
+    If '..WholeNumber(limit) Quit ..Refuse(400, "limit is a whole number")
     If limit < 1 Set limit = 20
     If limit > 100 Set limit = 100
     Set path = ##class(Aperture.Logs).PathOf(file)

@@ -6,8 +6,10 @@
 ///
 /// Bounded and incremental: a file is first indexed from its newest FIRSTTAIL bytes, then only
 /// what was appended since, at most MAXBYTESPERCALL bytes and MAXLINESPERCALL entries per call
-/// (each entry is one HNSW insert); a rotation or truncation is noticed by the file's signature
-/// and size, and that file starts afresh. A query reads one entry from its file at the offset it
+/// (each entry is one HNSW insert). The rows are filed under a key of their own, so a rotation only
+/// moves a watermark to the file's new name, and rows whose file is gone are left out of every
+/// answer until the index is built again from the files (ipm/python/lib/aperture_marks.py): no
+/// row is ever deleted through the HNSW index, which is slow and floods the journal. A query reads one entry from its file at the offset it
 /// was given, vectorises it and asks SQL for the TOPK nearest by VECTOR_COSINE. Nothing here
 /// reads outside the catalogued files, and nothing writes outside the two tables. The SQL runs
 /// without the caller's table privileges (ipm/python/lib/aperture_sql.py): the routes have
@@ -39,13 +41,17 @@ Parameter MAXTEMPLATE = 1000;
 /// Seconds a refresh waits for another one to finish before it answers `busy`.
 Parameter REFRESHWAIT = 20;
 
+/// Seconds emptying the index waits for the searches that are reading it.
+Parameter ROWSWAIT = 5;
+
 /// Where module.xml copies ipm/python/lib/ (aperture_vectors.py).
 ClassMethod PythonDir() As %String
 {
     Quit ##class(%File).NormalizeDirectory("aperture-python", ##class(%File).ManagerDirectory())
 }
 
-/// JSON: what is indexed, per file and in total, and whether a refresh has work to do.
+/// JSON: what is indexed, per file and in total, and whether a refresh has work to do. `hidden`
+/// counts the rows whose file is gone.
 ClassMethod Status() As %String
 {
     Quit ..StatusPython(..PythonDir(), ##class(Aperture.Logs).Catalog(), ..#MAXBYTESPERCALL, ..#MAXLINESPERCALL, ..#FIRSTTAIL, ..#DIMS)
@@ -73,15 +79,55 @@ ClassMethod Refresh() As %String
 /// most like it with their score, and a summary; `{error, status}` when no entry starts there.
 ClassMethod Similar(file As %String, path As %String, offset As %Integer, limit As %Integer = 20) As %String
 {
-    Quit ..SimilarPython(..PythonDir(), file, path, offset, limit, ..#TOPK, ..#SAME, ..#DIMS, ..#MAXTEXT)
+    // Shared: any number of searches at once, none while Clear empties the index.
+    Lock +^Aperture.LogIndexRows#"S":..#ROWSWAIT
+    If '$Test Quit {"error":"The wording index is being emptied; try again", "status":503}.%ToJSON()
+    Try {
+        Set answer = ..SimilarPython(..PythonDir(), ##class(Aperture.Logs).Catalog(), file, path, offset, limit, ..#TOPK, ..#SAME, ..#DIMS, ..#MAXTEXT)
+    } Catch ex {
+        Lock -^Aperture.LogIndexRows#"S"
+        Throw ex
+    }
+    Lock -^Aperture.LogIndexRows#"S"
+    Quit answer
 }
 
-/// Empties both tables: before an uninstall, or to start over.
+/// Empties both tables: before an uninstall, or to start over. The watermarks go first: rows
+/// without one count as rows of no file, so a stop in between leaves nothing that looks indexed.
+/// It is a kill of whole globals, a few journal records whatever the number of rows.
 ClassMethod Drop() As %Status
 {
-    Do ##class(Aperture.LogLine).%KillExtent()
     Do ##class(Aperture.LogIndexFile).%KillExtent()
+    Do ##class(Aperture.LogLine).%KillExtent()
     Quit $$$OK
+}
+
+/// Drop, once no search is reading the rows; 0 when one still is after ROWSWAIT seconds.
+ClassMethod Clear() As %Boolean
+{
+    Lock +^Aperture.LogIndexRows:..#ROWSWAIT
+    If '$Test Quit 0
+    Try {
+        Do ..Drop()
+    } Catch ex {
+        Lock -^Aperture.LogIndexRows
+        Throw ex
+    }
+    Lock -^Aperture.LogIndexRows
+    Quit 1
+}
+
+/// The watermarks for aperture_marks.match, as JSON.
+ClassMethod Marks() As %String [ Language = python ]
+{
+    import json
+    import aperture_sql as sql
+
+    return json.dumps([
+        {"key": row[0], "path": row[1] or "", "signature": row[2] or "", "indexedTo": int(row[3] or 0),
+         "bytes": int(row[4] or 0), "indexedAt": row[5] or ""}
+        for row in sql.rows("SELECT LogFile, Path, Signature, IndexedTo, Bytes, IndexedAt FROM Aperture.LogIndexFile")
+    ])
 }
 
 ClassMethod StatusPython(pydir, catalog, maxbytes, maxlines, firsttail, dims) As %String [ Language = python ]
@@ -93,12 +139,15 @@ ClassMethod StatusPython(pydir, catalog, maxbytes, maxlines, firsttail, dims) As
     pydir = str(pydir)
     if pydir not in sys.path:
         sys.path.insert(0, pydir)
+    import aperture_marks
     import aperture_sql as sql
+    import iris
 
     files = [f for f in json.loads(str(catalog)) if f.get("kind") == "messages"]
-    marks = {}
-    for row in sql.rows("SELECT LogFile, IndexedTo, Bytes, Lines, IndexedAt FROM Aperture.LogIndexFile"):
-        marks[row[0]] = {"indexedTo": int(row[1] or 0), "bytes": int(row[2] or 0), "lines": int(row[3] or 0), "indexedAt": row[4] or ""}
+    live, _ = aperture_marks.match(files, json.loads(iris.cls("Aperture.LogIndex").Marks()))
+    counts = {row[0].upper(): int(row[1]) for row in sql.rows("SELECT LogFile, COUNT(*) FROM Aperture.LogLine GROUP BY LogFile")}
+    hidden = aperture_marks.hidden(counts, live)
+    rebuild = aperture_marks.rebuild_due(counts, live)
     out = []
     pending = 0
     for f in files:
@@ -106,8 +155,8 @@ ClassMethod StatusPython(pydir, catalog, maxbytes, maxlines, firsttail, dims) As
             size = os.path.getsize(f["path"])
         except OSError:
             continue
-        mark = marks.get(f["id"])
-        if mark:
+        mark = live.get(f["id"])
+        if mark and not rebuild:
             todo = max(0, size - mark["indexedTo"])
         else:
             todo = min(size, int(firsttail))
@@ -117,17 +166,15 @@ ClassMethod StatusPython(pydir, catalog, maxbytes, maxlines, firsttail, dims) As
             "current": bool(f.get("current")),
             "size": int(size),
             "indexedTo": mark["indexedTo"] if mark else 0,
-            "lines": mark["lines"] if mark else 0,
+            "lines": counts.get(mark["key"].upper(), 0) if mark else 0,
             "indexedAt": mark["indexedAt"] if mark else "",
             "pending": int(todo),
         })
-    total = 0
-    for row in sql.rows("SELECT COUNT(*) FROM Aperture.LogLine"):
-        total = int(row[0] or 0)
     return json.dumps({
         "files": out,
-        "lines": total,
-        "stale": pending > 0,
+        "lines": sum(counts.values()) - hidden,
+        "hidden": hidden,
+        "stale": pending > 0 or rebuild,
         "pendingBytes": int(pending),
         "maxBytesPerCall": int(maxbytes),
         "maxLinesPerCall": int(maxlines),
@@ -141,26 +188,24 @@ ClassMethod StatusPython(pydir, catalog, maxbytes, maxlines, firsttail, dims) As
 ClassMethod RefreshPython(pydir, catalog, maxbytes, maxlines, firsttail, maxtext, maxtemplate, dims) As %String [ Language = python ]
 {
     import datetime
-    import hashlib
     import json
     import os
+    import secrets
     import sys
 
     pydir = str(pydir)
     if pydir not in sys.path:
         sys.path.insert(0, pydir)
+    import aperture_marks
     import aperture_sql as sql
     import aperture_vectors as av
+    import iris
 
     maxbytes, maxlines, firsttail = int(maxbytes), int(maxlines), int(firsttail)
     maxtext, maxtemplate, dims = int(maxtext), int(maxtemplate), int(dims)
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     insert = ("INSERT INTO Aperture.LogLine (LogFile, ByteOffset, Stamp, Severity, Category, Entry, Template, Embedding) "
               "VALUES (?, ?, ?, ?, ?, ?, ?, TO_VECTOR(?, DOUBLE, %d))" % dims)
-
-    def signature(path):
-        with open(path, "rb") as handle:
-            return hashlib.sha256(handle.read(512)).hexdigest()
 
     def line_start(handle, position):
         """`position` moved forward to the start of the next whole line (0 stays 0)."""
@@ -172,27 +217,33 @@ ClassMethod RefreshPython(pydir, catalog, maxbytes, maxlines, firsttail, maxtext
         cut = handle.read(65536).find(b"\n")
         return position + cut + 1 if cut >= 0 else position + 65536
 
+    files = [x for x in json.loads(str(catalog)) if x.get("kind") == "messages"]
+    live, gone = aperture_marks.match(files, json.loads(iris.cls("Aperture.LogIndex").Marks()))
+    counts = {row[0].upper(): int(row[1]) for row in sql.rows("SELECT LogFile, COUNT(*) FROM Aperture.LogLine GROUP BY LogFile")}
+    waiting = False
+    if aperture_marks.rebuild_due(counts, live):
+        if int(iris.cls("Aperture.LogIndex").Clear()):
+            live, gone = {}, []
+        else:
+            waiting = True
+    for key in gone:
+        # The rows stay, hidden, until the index is built again.
+        sql.rows("DELETE FROM Aperture.LogIndexFile WHERE LogFile = ?", key)
+
     report = {"files": [], "lines": 0, "indexedAt": now}
     budget = maxlines
-    for f in [x for x in json.loads(str(catalog)) if x.get("kind") == "messages"]:
+    for f in files:
         fid, path = f["id"], f["path"]
         try:
             size = os.path.getsize(path)
-            sig = signature(path)
+            sig = aperture_marks.signature(path)
         except OSError:
             continue
-        mark = None
-        for row in sql.rows("SELECT Signature, IndexedTo, Lines FROM Aperture.LogIndexFile WHERE LogFile = ?", fid):
-            mark = {"signature": row[0], "indexedTo": int(row[1] or 0), "lines": int(row[2] or 0)}
+        mark = live.get(fid)
         fresh = mark is None
-        if mark and (mark["signature"] != sig or size < mark["indexedTo"]):
-            # Another file under this name (a rotation), or the file was truncated: start afresh.
-            sql.rows("DELETE FROM Aperture.LogLine WHERE LogFile = ?", fid)
-            sql.rows("DELETE FROM Aperture.LogIndexFile WHERE LogFile = ?", fid)
-            mark, fresh = None, True
         entry = {"id": fid, "added": 0, "indexedTo": mark["indexedTo"] if mark else 0, "size": int(size)}
         if budget <= 0:
-            entry["pending"] = int(size - entry["indexedTo"])
+            entry["pending"] = int(min(size, firsttail) if fresh else size - entry["indexedTo"])
             report["files"].append(entry)
             continue
         with open(path, "rb") as handle:
@@ -206,6 +257,15 @@ ClassMethod RefreshPython(pydir, catalog, maxbytes, maxlines, firsttail, maxtext
             data, end = b"", start
         else:
             data, end = data[:cut + 1], start + cut + 1
+        if fresh:
+            # Before its entries: a refresh that stops halfway goes on from here, and the entries it
+            # had added are refused as duplicates.
+            key = "%s#%s" % (fid[:100], secrets.token_hex(4))
+            sql.rows(
+                "INSERT INTO Aperture.LogIndexFile (LogFile, Path, Signature, IndexedTo, Bytes, Lines, IndexedAt) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                key, path, sig, int(start), int(size), 0, now)
+        else:
+            key = mark["key"]
         lines = []
         position = start
         for raw in data.split(b"\n")[:-1]:
@@ -225,7 +285,7 @@ ClassMethod RefreshPython(pydir, catalog, maxbytes, maxlines, firsttail, maxtext
                 continue
             vector = av.literal(av.vectorise(text))
             try:
-                sql.rows(insert, fid, int(e["offset"]), e["time"], int(e["severity"]), e["category"][:64],
+                sql.rows(insert, key, int(e["offset"]), e["time"], int(e["severity"]), e["category"][:64],
                          text, template[:maxtemplate], vector)
                 added += 1
                 budget -= 1
@@ -234,22 +294,19 @@ ClassMethod RefreshPython(pydir, catalog, maxbytes, maxlines, firsttail, maxtext
                 # Anything else stops the refresh before the watermark passes the entry.
                 if error.sqlcode != sql.DUPLICATE:
                     raise
-        if fresh:
-            sql.rows(
-                "INSERT INTO Aperture.LogIndexFile (LogFile, Path, Signature, IndexedTo, Bytes, Lines, IndexedAt) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                fid, path, sig, int(indexed_to), int(size), int(added), now)
-        else:
-            sql.rows(
-                "UPDATE Aperture.LogIndexFile SET Path = ?, IndexedTo = ?, Bytes = ?, Lines = Lines + ?, IndexedAt = ? WHERE LogFile = ?",
-                path, int(indexed_to), int(size), int(added), now, fid)
+        # The path too: after a rotation this is where the file is now. The signature: a file that was
+        # shorter than the bytes it is made of has grown.
+        sql.rows(
+            "UPDATE Aperture.LogIndexFile SET Path = ?, Signature = ?, IndexedTo = ?, Bytes = ?, Lines = Lines + ?, IndexedAt = ? WHERE LogFile = ?",
+            path, sig, int(indexed_to), int(size), int(added), now, key)
         entry.update({"added": int(added), "indexedTo": int(indexed_to), "pending": int(size - indexed_to)})
         report["files"].append(entry)
         report["lines"] += added
-    report["stale"] = any(f.get("pending", 0) > 0 for f in report["files"])
+    report["stale"] = waiting or any(f.get("pending", 0) > 0 for f in report["files"])
     return json.dumps(report)
 }
 
-ClassMethod SimilarPython(pydir, file, path, offset, limit, topk, same, dims, maxtext) As %String [ Language = python ]
+ClassMethod SimilarPython(pydir, catalog, file, path, offset, limit, topk, same, dims, maxtext) As %String [ Language = python ]
 {
     import json
     import os
@@ -258,8 +315,10 @@ ClassMethod SimilarPython(pydir, file, path, offset, limit, topk, same, dims, ma
     pydir = str(pydir)
     if pydir not in sys.path:
         sys.path.insert(0, pydir)
+    import aperture_marks
     import aperture_sql as sql
     import aperture_vectors as av
+    import iris
 
     fid, path = str(file), str(path)
     offset, limit, topk = int(offset), int(limit), int(topk)
@@ -305,10 +364,16 @@ ClassMethod SimilarPython(pydir, file, path, offset, limit, topk, same, dims, ma
     query = ("SELECT TOP %d LogFile, ByteOffset, Stamp, Severity, Category, Entry, "
            "VECTOR_COSINE(Embedding, TO_VECTOR(?, DOUBLE, %d)) AS Score FROM Aperture.LogLine "
            "ORDER BY VECTOR_COSINE(Embedding, TO_VECTOR(?, DOUBLE, %d)) DESC" % (topk, dims, dims))
+    # The file each key stands for today; an entry whose file is gone cannot be opened and is left out.
+    files = [f for f in json.loads(str(catalog)) if f.get("kind") == "messages"]
+    live, _ = aperture_marks.match(files, json.loads(iris.cls("Aperture.LogIndex").Marks()))
+    names = {mark["key"]: name for name, mark in live.items()}
     rows = []
     for row in sql.rows(query, vector, vector):
+        if row[0] not in names:
+            continue
         rows.append({
-            "file": row[0],
+            "file": names[row[0]],
             "offset": int(row[1]),
             "time": row[2] or "",
             "severity": None if row[3] is None else int(row[3]),

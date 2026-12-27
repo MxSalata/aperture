@@ -121,4 +121,19 @@ describe('/api/aperture/logs/similar (the wording index)', () => {
     expect(unindexed.matches).toEqual([]);
     expect((await fetchLogIndex()).stale).toBe(true);
   });
+
+  it('answers from what is indexed when a refresh fails, and says why it is behind', async () => {
+    await refreshLogIndex();
+    const messages = (await fetchLogSources()).find((x) => x.kind === 'messages' && x.current)!;
+    const w = await readLogWindow(messages.id, 0, 16384);
+    const entry = parseLogLines(w.lines, w.offsets).find((e) => /expanded by/.test(e.message))!;
+    const status = await fetchLogIndex();
+    server.use(
+      http.get('*/api/aperture/logs/index', () => HttpResponse.json({ ...status, stale: true })),
+      http.post('*/api/aperture/logs/index', () => new HttpResponse('', { status: 504 })),
+    );
+    const answer = await similarEntries(messages.id, entry.offset!, 5, () => {});
+    expect(answer.matches.length).toBeGreaterThan(0);
+    expect(answer.outdated).toBeTruthy();
+  });
 });

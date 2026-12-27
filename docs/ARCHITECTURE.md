@@ -289,8 +289,8 @@ namespace and nowhere else:
 
 | Class | Holds |
 | --- | --- |
-| `Aperture.LogLine` | one row per indexed entry: the file's catalogue id and the byte offset of its stamped line (unique together), the stamp, severity and category, the raw entry and its template (capped), and `Embedding As %Library.Vector(DATATYPE = "DOUBLE", LEN = 256)` under `Index Wording On (Embedding) As %SQL.Index.HNSW(Distance = "Cosine")` |
-| `Aperture.LogIndexFile` | the watermark of each file: bytes indexed so far, size and line count when last read, a SHA-256 of the first 512 bytes (a rotation puts another file under the same name; a truncation shrinks it: either way the file starts afresh) |
+| `Aperture.LogLine` | one row per indexed entry: the key of its file's watermark and the byte offset of its stamped line (unique together), the stamp, severity and category, the raw entry and its template (capped), and `Embedding As %Library.Vector(DATATYPE = "DOUBLE", LEN = 256)` under `Index Wording On (Embedding) As %SQL.Index.HNSW(Distance = "Cosine")` |
+| `Aperture.LogIndexFile` | the watermark of each file: its key, its path when last read, bytes indexed so far, size and line count, and a SHA-256 of the first 512 bytes, which finds the file again after a rotation renamed it |
 
 Indexing is **incremental and bounded**: a file is first indexed from its newest 8 MB, then only
 what was appended since the watermark; one call indexes at most 2 MB and 4,000 entries over all
@@ -302,9 +302,22 @@ caller's table privileges (as `%SQL.Statement`'s `%ExecDirectNoPriv` does): the 
 its tables, and the routes have already checked `%Admin_Operate`, which is all an operator account
 brings. A refresh skips an entry the unique index already holds and stops at any other SQL error,
 before its watermark passes the entry.
+
+**A rotation deletes nothing.** IRIS rotates `messages.log` by renaming it, so its entries stay
+where they were in the file, and only the watermark's path moves (`ipm/python/lib/aperture_marks.py`,
+used alike by the status, the refresh and the search). Up to 1.7.3 a rotation deleted the rows of
+the old name one by one, which an HNSW index makes slow and very heavy on the journal: 12,000
+entries worded alike took more than the web server's 60 seconds and about 2 GB of journal, then
+rolled back, and so again at every refresh. Rows whose file is gone (a log deleted, or cut short)
+are left out of every answer at once; when they are a tenth of the index, the next refresh empties
+it (`%KillExtent`, a kill of whole globals: a few journal records) and builds it again from the files
+in the usual bounded calls. The watermarks go first and each file gets its new one before its
+entries, so whatever stops a refresh, a restart included, the next one goes on from there. Emptying
+takes the lock `^Aperture.LogIndexRows` that every search holds shared.
 An opened entry shows its count at once from the index as it stands (`GET /logs/index`, then
 `GET /logs/similar` for one match; no refresh); **Show similar entries** calls `POST /logs/index`
-until nothing is pending, then asks. The browser demo's mock keeps its index current, as on an
+until nothing is pending, then asks; when a refresh fails it asks all the same, and the answer says
+why the newest lines are missing. The browser demo's mock keeps its index current, as on an
 instance whose logs the package has already indexed; the tests start without one. A query reads the
 one entry at the offset it was given from the file (a bounded read, like a window), vectorises
 it, and asks SQL for the 250 nearest rows by `VECTOR_COSINE(Embedding, TO_VECTOR(?, DOUBLE,

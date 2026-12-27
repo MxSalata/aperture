@@ -1,4 +1,5 @@
 import { logsRequest } from './logs';
+import { describeError } from '@/lib/errors';
 import type { LogSeverity } from '@/lib/messagesLog';
 
 /**
@@ -19,6 +20,8 @@ export interface LogIndexFile {
 export interface LogIndexStatus {
   files: LogIndexFile[];
   lines: number;
+  /** Indexed entries whose file is gone: left out of every answer until the index is built again. */
+  hidden?: number;
   /** Whether a refresh has lines to index. */
   stale: boolean;
   pendingBytes: number;
@@ -71,6 +74,8 @@ export interface SimilarEntries {
     capped?: boolean;
   };
   method: string;
+  /** Why the index could not be brought up to date before the search; the answer is from what it held. */
+  outdated?: string;
 }
 
 export function fetchLogIndex(): Promise<LogIndexStatus> {
@@ -92,7 +97,9 @@ export const MAX_REFRESHES = 12;
 
 /**
  * Brings the index up to date, one bounded refresh at a time, then searches; `onProgress` is
- * told what is happening so a screen can say "indexing" rather than "loading".
+ * told what is happening so a screen can say "indexing" rather than "loading". A refresh that fails
+ * does not keep the older matches from being shown: the search goes on with what is indexed, and
+ * the answer says why it is behind.
  */
 export async function similarEntries(
   file: string,
@@ -101,14 +108,20 @@ export async function similarEntries(
   onProgress: (state: { phase: 'checking' | 'indexing' | 'searching'; pendingBytes?: number }) => void,
 ): Promise<SimilarEntries> {
   onProgress({ phase: 'checking' });
-  let status = await fetchLogIndex();
-  for (let i = 0; i < MAX_REFRESHES && status.stale; i++) {
-    onProgress({ phase: 'indexing', pendingBytes: status.pendingBytes });
-    const done = await refreshLogIndex();
-    // Up to date, or another refresh is at work: search with what is indexed rather than wait.
-    if (!done.stale || done.busy) break;
-    status = await fetchLogIndex();
+  let outdated: string | undefined;
+  try {
+    let status = await fetchLogIndex();
+    for (let i = 0; i < MAX_REFRESHES && status.stale; i++) {
+      onProgress({ phase: 'indexing', pendingBytes: status.pendingBytes });
+      const done = await refreshLogIndex();
+      // Up to date, or another refresh is at work: search with what is indexed rather than wait.
+      if (!done.stale || done.busy) break;
+      status = await fetchLogIndex();
+    }
+  } catch (e) {
+    outdated = describeError(e);
   }
   onProgress({ phase: 'searching' });
-  return fetchSimilarEntries(file, offset, limit);
+  const found = await fetchSimilarEntries(file, offset, limit);
+  return outdated ? { ...found, outdated } : found;
 }

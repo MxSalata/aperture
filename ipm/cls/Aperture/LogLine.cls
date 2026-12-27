@@ -6,7 +6,7 @@
 Class Aperture.LogLine Extends %Persistent
 {
 
-/// The catalogue id of the file (its name), as GET /api/aperture/logs lists it.
+/// The key of the file's watermark, Aperture.LogIndexFile.LogFile; its Path says which file it is.
 Property LogFile As %String(MAXLEN = 128) [ Required ];
 
 /// Byte offset of the entry's stamped line in the file: with the file, the entry's identity.

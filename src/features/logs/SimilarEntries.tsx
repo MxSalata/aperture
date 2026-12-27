@@ -141,6 +141,12 @@ export function SimilarEntries({ entry, file }: Props) {
         <ErrorAlert error={similar.error} />
       ) : similar.data && summary ? (
         <>
+          {similar.data.outdated ? (
+            <Alert color="yellow" variant="light" icon={<IconInfoCircle size={16} />}>
+              The newest lines are not in the index: bringing it up to date failed ({similar.data.outdated}).
+              These are the matches among what is indexed.
+            </Alert>
+          ) : null}
           <Text size="sm" fw={600} aria-live="polite">
             {summary.similar <= 1 ? (
               'Not seen elsewhere in the indexed logs.'

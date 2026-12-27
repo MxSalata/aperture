@@ -1,14 +1,16 @@
-/// The watermark of one indexed log file: how far Aperture.LogIndex has read it, and a
-/// signature of its first bytes so that a rotation (another file under the same name) or a
-/// truncation is noticed and the file's entries are indexed afresh.
+/// The watermark of one indexed log file: how far Aperture.LogIndex has read it, where the file is
+/// now, and a signature of its first bytes, which finds it again after a rotation renamed it and
+/// tells it from another file under the same name (ipm/python/lib/aperture_marks.py).
 Class Aperture.LogIndexFile Extends %Persistent
 {
 
-/// The catalogue id of the file (its name).
+/// The key its entries carry in Aperture.LogLine: unique for each file read, and the same after a
+/// rotation. (Up to 1.7.3 it was the file's name; those rows stay as they are.)
 Property LogFile As %String(MAXLEN = 128) [ Required ];
 
 Index FileIdx On LogFile [ Unique ];
 
+/// Where the file was when it was last read; its name today is the last part.
 Property Path As %String(MAXLEN = 512);
 
 /// SHA-256, hexadecimal, of the file's first 512 bytes.
