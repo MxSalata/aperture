@@ -44,10 +44,10 @@ and commit the JSON report next to this file.
 | 2026-09-19 | same image, run 35467740679 | JWT | 21/22: identical, except the bare `/aperture/` directory URL answered 404; the built-in web server needs `/aperture/index.html`, which the check and the docs now use | job log |
 | 2026-09-22 | same image, run 35719716417 (`--mutate`) | JWT | 25/25: the previous 22 plus a suspend/resume round trip; the read-back showed `/v2/task/info` correct and `/v2/tasks` lagging (recorded, not a failure) | `iris-verification` artifact of the run |
 | 2026-09-19 | same image, both runs, inside the container | - | `Aperture.Installer.Doctor()` (Embedded Python): 7/7 ok (version, JWT available, `/api/admin` enabled + password + JWT, `/aperture` web app, files on disk) | job log, step "Readiness report" |
-| 2026-09-23 | IRIS for Health 2026.2 (Build 221U), `containers.intersystems.com/intersystems/irishealth-community:2026.2@sha256:7c06b6b3…62cf3`, a real instance on a LAN | JWT | 22/22, and 25/25 with `--mutate` (the task list lags the task object again) | [`2026-09-23-irishealth-2026.2/`](2026-09-23-irishealth-2026.2/) |
+| 2026-09-23 | IRIS for Health 2026.2 (Build 221U), `containers.intersystems.com/intersystems/irishealth-community:2026.2@sha256:7c06b6b3…62cf3`, a real instance on a LAN | JWT | 22/22, and 25/25 with `--mutate` (the task list lags the task object again) | [`2026-09-23-irishealth-2026.2/`](verification/2026-09-23-irishealth-2026.2/) |
 | 2026-09-24 | IRIS Community 2026.2 (Build 221U), CI run 36070924998 on the 1.0.0 branch (`verify-iris` green) | JWT | 28/28 (`--mutate`): the previous 25 plus the log reader: `GET /api/aperture/logs` listed 2 files (`messages.log`, `SystemMonitor.log`; a stock instance writes no `alerts.log`) and a window of `messages.log` returned 201 whole lines from bytes 28522-44904 of 44904; the readiness report's rows `/api/aperture log reader (dispatch class Aperture.API, namespace USER)` and `log files readable` are ok | `iris-verification` artifact of the run |
-| 2026-09-27 | IRIS for Health 2026.2 (Build 221U), the same instance as on 23 September, with the IPM package installed into the running container | JWT | 23/23 before the install; 25/25 with `PORTAL_URL` after it (the log catalogue, a 199-line window of `messages.log`, the portal at `/aperture/index.html`); the security write probe 7/7 | [`2026-09-27-irishealth-2026.2/`](2026-09-27-irishealth-2026.2/) |
-| 2026-09-27 | the same, JWT authentication switched off on `/api/admin` and on again | Basic | 22/22: `POST /login` is the bodiless 401 with `WWW-Authenticate: Basic` of spec finding 20, recorded as JWT off with the Basic fallback in use | [`verify-live-jwt-off.json`](2026-09-27-irishealth-2026.2/verify-live-jwt-off.json) |
+| 2026-09-27 | IRIS for Health 2026.2 (Build 221U), the same instance as on 23 September, with the IPM package installed into the running container | JWT | 23/23 before the install; 25/25 with `PORTAL_URL` after it (the log catalogue, a 199-line window of `messages.log`, the portal at `/aperture/index.html`); the security write probe 7/7 | [`2026-09-27-irishealth-2026.2/`](verification/2026-09-27-irishealth-2026.2/) |
+| 2026-09-27 | the same, JWT authentication switched off on `/api/admin` and on again | Basic | 22/22: `POST /login` is the bodiless 401 with `WWW-Authenticate: Basic` of spec finding 20, recorded as JWT off with the Basic fallback in use | [`verify-live-jwt-off.json`](verification/2026-09-27-irishealth-2026.2/verify-live-jwt-off.json) |
 
 ## Findings from the `--mutate` probe (22 September 2026, run 35718557061)
 
@@ -82,7 +82,7 @@ and commit the JSON report next to this file.
 The screens of 1.4.0 to 1.6.0 call APIs outside the SysAdmin specification: `/api/interop-editors`,
 `/api/atelier` and `/csp/fhir-management/api`. On the same IRIS for Health 2026.2 instance, with a
 test production (`scripts/live/lab.mjs`) and a test FHIR server, the `/api/interop-editors` answers
-are recorded in [`2026-10-18-irishealth-2026.2/`](2026-10-18-irishealth-2026.2/) (`p-interop.json`),
+are recorded in [`2026-10-18-irishealth-2026.2/`](verification/2026-10-18-irishealth-2026.2/) (`p-interop.json`),
 and that folder's README describes what the other two answered. The browser tests
 `e2e/live/productions.spec.ts`, `sql.spec.ts` and `fhir.spec.ts` read those screens on the instance
 (`npm run test:live`); with `LIVE_MUTATE=1` their @mutate tests stop and start a host, create and drop a
@@ -96,7 +96,7 @@ The first pass against a real instance rather than CI's throwaway container: an 
 2026.2 Community container on a LAN, with an administrator and an account holding `%Operator`,
 from a browser in another time zone. `scripts/live/evidence.mjs` recorded the API's answers per
 assumption and `playwright.live.config.ts` walked every screen; everything is in
-[`2026-09-23-irishealth-2026.2/`](2026-09-23-irishealth-2026.2/), with an index of what each file
+[`2026-09-23-irishealth-2026.2/`](verification/2026-09-23-irishealth-2026.2/), with an index of what each file
 shows. What it changed in Aperture (see `CHANGELOG.md` for each fix):
 
 - **Screens broken against every real instance, because the spec (and a mock that followed it)
@@ -121,7 +121,7 @@ Checks that change security settings are `e2e/live/writes.spec.ts`, run by the i
 ## The same instance, 27 September 2026
 
 The security write probe, the IPM install into the running container and the log reader, all in
-[`2026-09-27-irishealth-2026.2/`](2026-09-27-irishealth-2026.2/). What it changed in Aperture:
+[`2026-09-27-irishealth-2026.2/`](verification/2026-09-27-irishealth-2026.2/). What it changed in Aperture:
 
 - **The security edits send only what changed.** A PUT naming some fields leaves the others as they
   were for roles, resources, users, web applications, services and TLS configurations, as it
@@ -133,6 +133,19 @@ The security write probe, the IPM install into the running container and the log
   survive the container; it now goes to the manager directory.
 - **A reload just after signing in no longer ends the session.** The probe's own sign-ins, which
   navigate at once, found that an aborted first `/info` made sign-in revoke the new tokens.
+
+## Every write form, 27 December 2026
+
+On throwaway containers of IRIS Community 2026.2, all in
+[`2026-12-27-iris-community-2026.2/`](verification/2026-12-27-iris-community-2026.2/). What it changed in Aperture:
+
+- **Six forms that no IRIS ever accepted** (create user, new task, routine mapping, truncate, expand into a new
+  volume, clear counters) sent a body the specification allows or leaves open and the server refuses. The mock took
+  them. What the server takes is now recorded for all 154 writes and the mock refuses the rest
+  (`src/mocks/write-contract.json`); CI checks the record against the image it publishes.
+- **Create overwrote what had the name.** The forms look first, and send nothing when it is taken.
+- **The wording index survives the rotation of a large log**, checked in CI by
+  `scripts/live/rotation-check.mjs`.
 
 ## Known differences between spec and instances
 

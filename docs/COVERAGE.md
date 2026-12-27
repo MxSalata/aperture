@@ -8,10 +8,10 @@ Every operation of the SysAdmin API v2 specification (273), with the screen of A
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Operations in the specification | 115 | 72 | 44 | 42 | 273 |
 | Called by a hand-made screen | 64 | 38 | 18 | 19 | 139 |
-| Verified on the real instance | 101 | 11 | 16 | 11 | 139 |
+| Verified on the real instance | 101 | 38 | 21 | 18 | 178 |
 | Answered by the online demo | 79 | 42 | 27 | 25 | 173 |
 
-"Verified" means an answer read back from the instance: every GET that could be called with an object that exists (sample objects were created for the ones that had none, see `scripts/live/sample-data.mjs`), and every write in the evidence folders, each undone after its check. Writes that stop, delete or reconfigure what an instance runs on (terminating processes, dismounting or deleting databases, switching journals, licence and mirror changes) were not run here; the demo answers most of them.
+"Verified" means an answer read back from the instance: every GET that could be called with an object that exists (sample objects were created for the ones that had none, see `scripts/live/sample-data.mjs`), and every write in the evidence folders, each undone after its check. The POST and PUT requests the screens send were each made with their form on IRIS Community 2026.2, in a throwaway container (`e2e/live/write-forms.spec.ts`). Others that reconfigure what an instance runs on (mirror changes, a new licence) were not run. What the body of every write may and must hold is recorded for all of them in `src/mocks/write-contract.json`.
 
 The Productions, SQL and FHIR servers screens (1.4.0 to 1.6.0) call other APIs of IRIS, which this table does not count: `/api/interop-editors`, `/api/atelier` and `/csp/fhir-management/api`. What IRIS for Health 2026.2 answered there is in [verification/2026-10-18-irishealth-2026.2](verification/2026-10-18-irishealth-2026.2/): the `/api/interop-editors` answers recorded in `p-interop.json`, the other two described in its README; and the browser tests in `e2e/live/` check those screens against a real instance.
 
@@ -57,30 +57,30 @@ The sweep checked every answer against the schema the spec declares; the sample 
 
 | Operation | Screen | On IRIS for Health 2026.2 | Demo |
 | --- | --- | --- | :-: |
-| `GET /v2/database` | DatabaseDetail | ✓ 200 | ✓ |
+| `GET /v2/database` | DatabaseDetail, Databases | ✓ 200 | ✓ |
 | `PUT /v2/database` | DatabaseDetail, Databases | ✓ partial PUT, restored ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
-| `DELETE /v2/database` | DatabaseDetail | not run: changes the instance | ✓ |
-| `GET /v2/databases` | useDatabases | ✓ 200 | ✓ |
+| `DELETE /v2/database` | DatabaseDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `GET /v2/databases` | runner, useDatabases | ✓ 200 | ✓ |
 
 ## `/v2/database-dir`
 
 | Operation | Screen | On IRIS for Health 2026.2 | Demo |
 | --- | --- | --- | :-: |
 | `GET /v2/database-dir` | DatabaseDetail | ✓ 200 | ✓ |
-| `POST /v2/database-dir` | Databases | not run: changes the instance | ✓ |
+| `POST /v2/database-dir` | Databases | ✓ 201, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `PUT /v2/database-dir` | DatabaseDetail | ✓ partial PUT, restored ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
-| `DELETE /v2/database-dir` | DatabaseDetail | not run: changes the instance | ✓ |
-| `POST /v2/database-dir/compact` | DatabaseDetail | not run: changes the instance |  |
-| `POST /v2/database-dir/defragment` | DatabaseDetail | not run: changes the instance |  |
-| `POST /v2/database-dir/dismount` | DatabaseDetail | not run: changes the instance | ✓ |
-| `POST /v2/database-dir/expand-volume` | DatabaseDetail | not run: changes the instance | ✓ |
+| `DELETE /v2/database-dir` | DatabaseDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/database-dir/compact` | DatabaseDetail | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) |  |
+| `POST /v2/database-dir/defragment` | DatabaseDetail | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) |  |
+| `POST /v2/database-dir/dismount` | DatabaseDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/database-dir/expand-volume` | DatabaseDetail | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `POST /v2/database-dir/info` | DatabaseDetail | ✓ 202 task read to Finished ([verify-live.json](verification/2026-09-27-irishealth-2026.2/verify-live.json)) | ✓ |
-| `POST /v2/database-dir/integrity-check` | DatabaseDetail | not run: changes the instance |  |
-| `POST /v2/database-dir/modify-size` | DatabaseDetail | not run: changes the instance | ✓ |
-| `POST /v2/database-dir/mount` | DatabaseDetail | not run: changes the instance | ✓ |
-| `POST /v2/database-dir/truncate` | DatabaseDetail | not run: changes the instance | ✓ |
+| `POST /v2/database-dir/integrity-check` | DatabaseDetail | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) |  |
+| `POST /v2/database-dir/modify-size` | DatabaseDetail | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/database-dir/mount` | DatabaseDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/database-dir/truncate` | DatabaseDetail | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/database-dir/volumes` | DatabaseDetail, useDatabases | ✓ 200 | ✓ |
-| `GET /v2/database-dirs` | useDatabases | ✓ 200; differs from the spec: : spec says object, server sent array | ✓ |
+| `GET /v2/database-dirs` | runner, useDatabases | ✓ 200; differs from the spec: : spec says object, server sent array | ✓ |
 
 ## `/v2/device`
 
@@ -157,10 +157,10 @@ The sweep checked every answer against the schema the spec declares; the sample 
 | `GET /v2/journal/file/record` |  | ✓ 200 | ✓ |
 | `POST /v2/journal/file/records` | Journal | ✓ returns half of maxRows ([m-list-limits.json](verification/2026-09-23-irishealth-2026.2/m-list-limits.json)) | ✓ |
 | `GET /v2/journal/files` | Journal, Logs | ✓ 200 | ✓ |
-| `GET /v2/journal/settings` | Journal | ✓ 200 | ✓ |
+| `GET /v2/journal/settings` | Journal, runner | ✓ 200 | ✓ |
 | `PUT /v2/journal/settings` | Journal | ✓ partial PUT, restored ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `POST /v2/journal/switch-dir` | Journal | not run: changes the instance | ✓ |
-| `POST /v2/journal/switch-file` | Journal | not run: changes the instance | ✓ |
+| `POST /v2/journal/switch-file` | Journal | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 
 ## `/v2/license`
 
@@ -187,7 +187,7 @@ The sweep checked every answer against the schema the spec declares; the sample 
 | --- | --- | --- | :-: |
 | `GET /v2/monitor/dashboard/ecp` |  | ✓ 200 | ✓ |
 | `GET /v2/monitor/dashboard/globals-and-routines` | Dashboard | ✓ 200 | ✓ |
-| `GET /v2/monitor/dashboard/main` | Dashboard | ✓ 200; differs from the spec: .SystemUsage.BusyProcesses[1].Process: spec says integer, server sent string "" | ✓ |
+| `GET /v2/monitor/dashboard/main` | Dashboard, runner | ✓ 200; differs from the spec: .SystemUsage.BusyProcesses[1].Process: spec says integer, server sent string "" | ✓ |
 | `GET /v2/monitor/dashboard/system-resources` | Dashboard | ✓ 200 | ✓ |
 | `GET /v2/monitor/license-usage` | License | ✓ 200 | ✓ |
 | `GET /v2/monitor/system-usage` | useInstanceClock | ✓ 200 | ✓ |
@@ -197,50 +197,50 @@ The sweep checked every answer against the schema the spec declares; the sample 
 
 | Operation | Screen | On IRIS for Health 2026.2 | Demo |
 | --- | --- | --- | :-: |
-| `GET /v2/namespace` | NamespaceDetail | ✓ 200 | ✓ |
+| `GET /v2/namespace` | NamespaceDetail, Namespaces | ✓ 200 | ✓ |
 | `PUT /v2/namespace` | Namespaces | ✓ partial PUT on IRIS Community, restored ([partial-put.json](verification/2026-09-23-iris-community-2026.2-local/partial-put.json)) | ✓ |
-| `DELETE /v2/namespace` | NamespaceDetail | not run: changes the instance | ✓ |
-| `POST /v2/namespace/copy-mappings` | NamespaceDetail | not run: changes the instance | ✓ |
-| `POST /v2/namespace/enable-interop` | NamespaceDetail | not run: changes the instance | ✓ |
+| `DELETE /v2/namespace` | NamespaceDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/namespace/copy-mappings` | NamespaceDetail | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/namespace/enable-interop` | NamespaceDetail | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/namespace/global-mapping` |  | ✓ 200 | ✓ |
-| `PUT /v2/namespace/global-mapping` | NamespaceDetail | not run: changes the instance | ✓ |
-| `DELETE /v2/namespace/global-mapping` |  | not run: changes the instance | ✓ |
+| `PUT /v2/namespace/global-mapping` | NamespaceDetail | ✓ 201, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `DELETE /v2/namespace/global-mapping` |  | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/namespace/global-mappings` |  | ✓ 200; differs from the spec: [0].Collation: spec says string, server sent integer 5 | ✓ |
 | `GET /v2/namespace/package-mapping` |  | ✓ 200 | ✓ |
-| `PUT /v2/namespace/package-mapping` | NamespaceDetail | not run: changes the instance | ✓ |
-| `DELETE /v2/namespace/package-mapping` |  | not run: changes the instance | ✓ |
+| `PUT /v2/namespace/package-mapping` | NamespaceDetail | ✓ 201, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `DELETE /v2/namespace/package-mapping` |  | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/namespace/package-mappings` |  | ✓ 200 | ✓ |
 | `GET /v2/namespace/routine-mapping` |  | ✓ 200 | ✓ |
-| `PUT /v2/namespace/routine-mapping` | NamespaceDetail | not run: changes the instance | ✓ |
-| `DELETE /v2/namespace/routine-mapping` |  | not run: changes the instance | ✓ |
+| `PUT /v2/namespace/routine-mapping` | NamespaceDetail | ✓ 201, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `DELETE /v2/namespace/routine-mapping` |  | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/namespace/routine-mappings` |  | ✓ 200 | ✓ |
-| `GET /v2/namespaces` | NamespaceDetail, Namespaces | ✓ 200 | ✓ |
+| `GET /v2/namespaces` | NamespaceDetail, Namespaces, runner | ✓ 200 | ✓ |
 
 ## `/v2/process`
 
 | Operation | Screen | On IRIS for Health 2026.2 | Demo |
 | --- | --- | --- | :-: |
 | `GET /v2/process` | ProcessDetail | ✓ 200 | ✓ |
-| `POST /v2/process/broadcast` | Processes | not run: changes the instance | ✓ |
-| `POST /v2/process/resume` | ProcessDetail | not run: changes the instance | ✓ |
-| `POST /v2/process/suspend` | ProcessDetail | not run: changes the instance | ✓ |
-| `POST /v2/process/terminate` | ProcessDetail | not run: changes the instance | ✓ |
+| `POST /v2/process/broadcast` | Processes | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/process/resume` | ProcessDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/process/suspend` | ProcessDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/process/terminate` | ProcessDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/processes` | Processes | ✓ 200 | ✓ |
 
 ## `/v2/security`
 
 | Operation | Screen | On IRIS for Health 2026.2 | Demo |
 | --- | --- | --- | :-: |
-| `GET /v2/security/audit/enabled` | Audit, Logs | ✓ 200 | ✓ |
-| `PUT /v2/security/audit/enabled` | Audit | not run: changes the instance | ✓ |
+| `GET /v2/security/audit/enabled` | Audit, Logs, SqlAuditNotice, audit, runner | ✓ 200 | ✓ |
+| `PUT /v2/security/audit/enabled` | Audit, audit | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/security/audit/event` |  | ✓ 200 | ✓ |
-| `PUT /v2/security/audit/event` | Audit | not run: changes the instance | ✓ |
+| `PUT /v2/security/audit/event` | audit | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `DELETE /v2/security/audit/event` | Audit | not run: changes the instance | ✓ |
-| `POST /v2/security/audit/event/clear-count` | Audit | not run: changes the instance | ✓ |
-| `GET /v2/security/audit/events` | Audit, Logs | ✓ 200 | ✓ |
+| `POST /v2/security/audit/event/clear-count` | Audit | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `GET /v2/security/audit/events` | Audit, Logs, SqlAuditNotice, audit, runner | ✓ 200 | ✓ |
 | `GET /v2/security/audit/record` |  | ✓ 200 | ✓ |
 | `POST /v2/security/audit/record/copy` |  | not run: changes the instance | ✓ |
-| `POST /v2/security/audit/record/purge` | Audit | not run: changes the instance | ✓ |
+| `POST /v2/security/audit/record/purge` | Audit | ✓ 202, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `POST /v2/security/audit/records` | Activity, Audit | ✓ 202 task; its owner without %Admin_Operate gets 403 ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `GET /v2/security/encryption/data-element-keys` |  | ✓ 200 |  |
 | `POST /v2/security/encryption/file` |  | not run: changes the instance |  |
@@ -267,63 +267,63 @@ The sweep checked every answer against the schema the spec declares; the sample 
 | `GET /v2/security/mft/connection/auth-code-url` |  | not run: no managed file transfer connection |  |
 | `DELETE /v2/security/mft/connection/token` |  | not run: changes the instance |  |
 | `GET /v2/security/mft/connections` |  | ✓ 200 |  |
-| `GET /v2/security/oauth2/client/client-configuration` | OAuth | not run: no OAuth 2.0 client configuration | ✓ |
+| `GET /v2/security/oauth2/client/client-configuration` | ClientSide | not run: no OAuth 2.0 client configuration | ✓ |
 | `PUT /v2/security/oauth2/client/client-configuration` |  | refused: the documented object `RedirectionEndpoint` answers 400 ("needs to be a literal type") ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
-| `DELETE /v2/security/oauth2/client/client-configuration` | OAuth | not run: changes the instance | ✓ |
+| `DELETE /v2/security/oauth2/client/client-configuration` | ClientSide | not run: changes the instance | ✓ |
 | `POST /v2/security/oauth2/client/client-configuration/register-client` |  | not run: changes the instance |  |
 | `POST /v2/security/oauth2/client/client-configuration/rotate-keys` |  | not run: changes the instance |  |
 | `POST /v2/security/oauth2/client/client-configuration/secrets` |  | not run: changes the instance |  |
-| `GET /v2/security/oauth2/client/client-configurations` | OAuth | ✓ 200 | ✓ |
-| `GET /v2/security/oauth2/client/server-definition` | OAuth | ✓ 200 | ✓ |
+| `GET /v2/security/oauth2/client/client-configurations` | ClientSide | ✓ 200 | ✓ |
+| `GET /v2/security/oauth2/client/server-definition` | ClientSide | ✓ 200 | ✓ |
 | `POST /v2/security/oauth2/client/server-definition` |  | ✓ created with discover=0 (false: 500) ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
 | `PUT /v2/security/oauth2/client/server-definition` |  | not run: changes the instance | ✓ |
-| `DELETE /v2/security/oauth2/client/server-definition` | OAuth | not run: changes the instance | ✓ |
+| `DELETE /v2/security/oauth2/client/server-definition` | ClientSide | not run: changes the instance | ✓ |
 | `POST /v2/security/oauth2/client/server-definition/initial-access-token` |  | not run: changes the instance |  |
-| `GET /v2/security/oauth2/client/server-definitions` | OAuth | ✓ 200; differs from the spec: [0].ID: spec says string, server sent integer 1 | ✓ |
-| `GET /v2/security/oauth2/resource-server` | OAuth | ✓ 200 | ✓ |
+| `GET /v2/security/oauth2/client/server-definitions` | ClientSide | ✓ 200; differs from the spec: [0].ID: spec says string, server sent integer 1 | ✓ |
+| `GET /v2/security/oauth2/resource-server` | ResourceServers | ✓ 200 | ✓ |
 | `PUT /v2/security/oauth2/resource-server` |  | ✓ create, read back ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
-| `DELETE /v2/security/oauth2/resource-server` | OAuth | ✓ deleted, then 404 ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
+| `DELETE /v2/security/oauth2/resource-server` | ResourceServers | ✓ deleted, then 404 ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
 | `GET /v2/security/oauth2/resource-server/mapping` |  | not run: no resource server mapping (IRIS refused the documented body) |  |
 | `PUT /v2/security/oauth2/resource-server/mapping` |  | refused: `Service` "CSP" answers 500 (datatype validation) ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) |  |
 | `DELETE /v2/security/oauth2/resource-server/mapping` |  | not run: changes the instance |  |
 | `GET /v2/security/oauth2/resource-server/mappings` |  | ✓ 200 |  |
 | `POST /v2/security/oauth2/resource-server/secret` |  | not run: changes the instance |  |
-| `GET /v2/security/oauth2/resource-servers` | OAuth | ✓ 200 | ✓ |
+| `GET /v2/security/oauth2/resource-servers` | ResourceServers | ✓ 200 | ✓ |
 | `POST /v2/security/oauth2/revoke` |  | not run: changes the instance |  |
-| `GET /v2/security/oauth2/server` | OAuth | 404: OAuth 2.0 server is not configured. | ✓ |
+| `GET /v2/security/oauth2/server` | AuthorizationServer | 404: OAuth 2.0 server is not configured. | ✓ |
 | `PUT /v2/security/oauth2/server` |  | not run: changes the instance | ✓ |
 | `DELETE /v2/security/oauth2/server` |  | not run: changes the instance | ✓ |
-| `GET /v2/security/oauth2/server/client` | OAuth | not run: no client registered with an OAuth 2.0 server here | ✓ |
+| `GET /v2/security/oauth2/server/client` | AuthorizationServer | not run: no client registered with an OAuth 2.0 server here | ✓ |
 | `POST /v2/security/oauth2/server/client` |  | not run: changes the instance | ✓ |
 | `PUT /v2/security/oauth2/server/client` |  | not run: changes the instance | ✓ |
-| `DELETE /v2/security/oauth2/server/client` | OAuth | not run: changes the instance | ✓ |
+| `DELETE /v2/security/oauth2/server/client` | AuthorizationServer | not run: changes the instance | ✓ |
 | `POST /v2/security/oauth2/server/client/secret` |  | not run: changes the instance | ✓ |
-| `GET /v2/security/oauth2/server/clients` | OAuth | ✓ 200 | ✓ |
+| `GET /v2/security/oauth2/server/clients` | AuthorizationServer | ✓ 200 | ✓ |
 | `POST /v2/security/oauth2/server/password` |  | not run: changes the instance |  |
 | `GET /v2/security/privileged-routine` |  | ✓ 200 |  |
 | `PUT /v2/security/privileged-routine` |  | ✓ create, read back ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) |  |
 | `DELETE /v2/security/privileged-routine` |  | ✓ deleted, then 404 ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) |  |
 | `GET /v2/security/privileged-routines` |  | ✓ 200 |  |
-| `GET /v2/security/resource` | Resources, adminGuard | ✓ 200 | ✓ |
-| `PUT /v2/security/resource` | Resources | ✓ create with R, partial PUT; "" and null refused ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
+| `GET /v2/security/resource` | Resources, adminGuard, resourceWrite | ✓ 200 | ✓ |
+| `PUT /v2/security/resource` | resourceWrite | ✓ create with R, partial PUT; "" and null refused ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `DELETE /v2/security/resource` | Resources | ✓ deleted ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `GET /v2/security/resources` | Resources, Roles, impact | ✓ 200 | ✓ |
-| `GET /v2/security/role` | RoleDetail, adminGuard | ✓ 200 | ✓ |
+| `GET /v2/security/role` | RoleDetail, Roles, adminGuard | ✓ 200 | ✓ |
 | `PUT /v2/security/role` | RoleDetail, Roles | ✓ create, partial PUTs, read back ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `DELETE /v2/security/role` | RoleDetail | ✓ deleted, read back ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
-| `GET /v2/security/role/owners` | RoleDetail, adminGuard, impact | ✓ 200; differs from the spec: [0].AdminOption: spec says boolean, server sent string "0" | ✓ |
+| `GET /v2/security/role/owners` | RoleDetail, adminGuard, impact, runner | ✓ 200; differs from the spec: [0].AdminOption: spec says boolean, server sent string "0" | ✓ |
 | `GET /v2/security/roles` | Roles, Users, adminGuard | ✓ 200 | ✓ |
 | `GET /v2/security/service` | Services | ✓ 200 | ✓ |
 | `PUT /v2/security/service` | Services | ✓ partial PUT, edit in the UI, restored ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
-| `GET /v2/security/services` | Services | ✓ 200; differs from the spec: [0].Enabled: spec says string, server sent boolean true | ✓ |
-| `POST /v2/security/sql-admin-privilege/grant` | SqlPrivileges | not run: changes the instance | ✓ |
-| `POST /v2/security/sql-admin-privilege/revoke` | SqlPrivileges | not run: changes the instance | ✓ |
+| `GET /v2/security/services` | Services, runner | ✓ 200; differs from the spec: [0].Enabled: spec says string, server sent boolean true | ✓ |
+| `POST /v2/security/sql-admin-privilege/grant` | SqlPrivileges | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/security/sql-admin-privilege/revoke` | SqlPrivileges | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/security/sql-admin-privileges` | SqlPrivileges | ✓ 200 | ✓ |
 | `POST /v2/security/sql-column-privilege/grant` |  | not run: changes the instance |  |
 | `POST /v2/security/sql-column-privilege/revoke` |  | not run: changes the instance |  |
 | `GET /v2/security/sql-column-privileges` |  | not run: needs a table with column privileges |  |
-| `POST /v2/security/sql-privilege/grant` | SqlPrivileges | not run: changes the instance | ✓ |
-| `POST /v2/security/sql-privilege/revoke` | SqlPrivileges | not run: changes the instance | ✓ |
+| `POST /v2/security/sql-privilege/grant` | SqlPrivileges | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `POST /v2/security/sql-privilege/revoke` | SqlPrivileges | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `GET /v2/security/sql-privileges` | SqlPrivileges | ✓ 200 | ✓ |
 | `GET /v2/security/ssl-configuration` | Ssl | ✓ 200 | ✓ |
 | `PUT /v2/security/ssl-configuration` | Ssl | ✓ create, partial PUT ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
@@ -338,8 +338,8 @@ The sweep checked every answer against the schema the spec declares; the sample 
 | `POST /v2/security/user` | Users | ✓ create with a password beyond Latin-1 ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `PUT /v2/security/user` | UserDetail | ✓ partial PUTs, read back ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `DELETE /v2/security/user` | UserDetail | ✓ deleted ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
-| `POST /v2/security/user/password` | UserDetail | not run: changes the instance | ✓ |
-| `GET /v2/security/users` | Users, adminGuard | ✓ 200 | ✓ |
+| `POST /v2/security/user/password` | UserDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `GET /v2/security/users` | Users, adminGuard, runner | ✓ 200 | ✓ |
 | `GET /v2/security/web-auth` |  | ✓ 200 | ✓ |
 | `PUT /v2/security/web-auth` |  | not run: changes the instance | ✓ |
 | `POST /v2/security/web-auth/smtp-password` |  | not run: changes the instance |  |
@@ -347,53 +347,53 @@ The sweep checked every answer against the schema the spec declares; the sample 
 | `POST /v2/security/x509-credential` |  | not run: changes the instance |  |
 | `PUT /v2/security/x509-credential` |  | not run: changes the instance |  |
 | `DELETE /v2/security/x509-credential` | X509 | not run: changes the instance | ✓ |
-| `GET /v2/security/x509-credential/certificate` | X509 | not run: no X.509 credential | ✓ |
-| `GET /v2/security/x509-credentials` | X509 | ✓ 200 | ✓ |
+| `GET /v2/security/x509-credential/certificate` | X509, runner | not run: no X.509 credential | ✓ |
+| `GET /v2/security/x509-credentials` | X509, runner | ✓ 200 | ✓ |
 
 ## `/v2/task`
 
 | Operation | Screen | On IRIS for Health 2026.2 | Demo |
 | --- | --- | --- | :-: |
 | `GET /v2/task` | TaskDetail | ✓ 200; differs from the spec: .ExpiresDays: spec says integer, server sent string "" | ✓ |
-| `POST /v2/task` | Tasks | not run: changes the instance | ✓ |
+| `POST /v2/task` | Tasks | ✓ 201, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `PUT /v2/task` |  | not run: changes the instance | ✓ |
-| `DELETE /v2/task` | TaskDetail | not run: changes the instance | ✓ |
-| `GET /v2/task/history` | Logs, TaskDetail | ✓ 200 | ✓ |
-| `GET /v2/task/info` | TaskDetail | ✓ 200 | ✓ |
+| `DELETE /v2/task` | TaskDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
+| `GET /v2/task/history` | Logs, TaskDetail, runner | ✓ 200 | ✓ |
+| `GET /v2/task/info` | TaskDetail, Tasks, runner | ✓ 200 | ✓ |
 | `GET /v2/task/manager` | Tasks | ✓ 200 | ✓ |
-| `POST /v2/task/manager/resume` |  | not run: changes the instance | ✓ |
+| `POST /v2/task/manager/resume` |  | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `POST /v2/task/manager/run` |  | not run: changes the instance | ✓ |
-| `POST /v2/task/manager/suspend` |  | not run: changes the instance | ✓ |
+| `POST /v2/task/manager/suspend` |  | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `POST /v2/task/resume` | TaskDetail | ✓ resumed ([verify-live-mutate.json](verification/2026-09-23-irishealth-2026.2/verify-live-mutate.json)) | ✓ |
-| `POST /v2/task/run` | TaskDetail | not run: changes the instance | ✓ |
+| `POST /v2/task/run` | TaskDetail | ✓ 200, sent by the form ([write-forms.json](verification/2026-12-27-iris-community-2026.2/write-forms.json)) | ✓ |
 | `POST /v2/task/suspend` | TaskDetail | ✓ suspended and read back ([verify-live-mutate.json](verification/2026-09-23-irishealth-2026.2/verify-live-mutate.json)) | ✓ |
 | `GET /v2/task/upcoming` | Tasks | ✓ 200 | ✓ |
-| `GET /v2/tasks` | TaskDetail, Tasks | ✓ 200 | ✓ |
+| `GET /v2/tasks` | Tasks, runner | ✓ 200 | ✓ |
 
 ## `/v2/wallet`
 
 | Operation | Screen | On IRIS for Health 2026.2 | Demo |
 | --- | --- | --- | :-: |
-| `GET /v2/wallet/collection` | Wallet | ✓ 200 | ✓ |
-| `PUT /v2/wallet/collection` | Wallet | ✓ create, read back ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
+| `GET /v2/wallet/collection` | wallet | ✓ 200 | ✓ |
+| `PUT /v2/wallet/collection` | WalletCollectionDialog | ✓ create, read back ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
 | `DELETE /v2/wallet/collection` | Wallet | ✓ deleted, then 404 ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
 | `GET /v2/wallet/collections` | Wallet | ✓ 200 | ✓ |
-| `PUT /v2/wallet/secret` | Wallet | ✓ create, read back ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
+| `PUT /v2/wallet/secret` | WalletSecretDialog | ✓ create, read back ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
 | `DELETE /v2/wallet/secret` | Wallet | ✓ deleted ([sample-data.json](verification/2026-09-28-irishealth-2026.2/sample-data.json)) | ✓ |
-| `GET /v2/wallet/secrets` | Wallet | ✓ 200 | ✓ |
+| `GET /v2/wallet/secrets` | Wallet, wallet | ✓ 200 | ✓ |
 
 ## `/v2/web-app`
 
 | Operation | Screen | On IRIS for Health 2026.2 | Demo |
 | --- | --- | --- | :-: |
-| `GET /v2/web-app` | WebAppDetail | ✓ 200; differs from the spec: .WSGIType: spec says integer, server sent string "WSGI" | ✓ |
+| `GET /v2/web-app` | WebAppDetail, WebApps | ✓ 200; differs from the spec: .WSGIType: spec says integer, server sent string "WSGI" | ✓ |
 | `PUT /v2/web-app` | WebAppDetail, WebApps | ✓ create, partial PUT, edit in the UI ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `DELETE /v2/web-app` | WebAppDetail | ✓ deleted ([writes.json](verification/2026-09-27-irishealth-2026.2/writes.json)) | ✓ |
 | `GET /v2/web-app/pct-access` |  | not run: needs a web application with a percent-class allow list | ✓ |
 | `PUT /v2/web-app/pct-access` |  | not run: changes the instance | ✓ |
 | `DELETE /v2/web-app/pct-access` |  | not run: changes the instance | ✓ |
 | `GET /v2/web-app/pct-accesses` |  | ✓ 200 | ✓ |
-| `GET /v2/web-apps` | WebApps | ✓ 200 | ✓ |
+| `GET /v2/web-apps` | WebApps, runner | ✓ 200 | ✓ |
 
 ## `/v2/web-session`
 

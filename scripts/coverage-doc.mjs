@@ -161,7 +161,7 @@ out.push(row('Verified on the real instance', verified));
 out.push(row('Answered by the online demo', (o) => mock.has(o.id)));
 out.push('');
 out.push(
-  '"Verified" means an answer read back from the instance: every GET that could be called with an object that exists (sample objects were created for the ones that had none, see `scripts/live/sample-data.mjs`), and every write in the evidence folders, each undone after its check. The writes the screens send were each made with their form on IRIS Community 2026.2, in a throwaway container (`e2e/live/write-forms.spec.ts`). Others that reconfigure what an instance runs on (mirror changes, a new licence) were not run. What the body of every write may and must hold is recorded for all of them in `src/mocks/write-contract.json`.',
+  '"Verified" means an answer read back from the instance: every GET that could be called with an object that exists (sample objects were created for the ones that had none, see `scripts/live/sample-data.mjs`), and every write in the evidence folders, each undone after its check. The POST and PUT requests the screens send were each made with their form on IRIS Community 2026.2, in a throwaway container (`e2e/live/write-forms.spec.ts`). Others that reconfigure what an instance runs on (mirror changes, a new licence) were not run. What the body of every write may and must hold is recorded for all of them in `src/mocks/write-contract.json`.',
 );
 out.push('');
 out.push(

@@ -57,7 +57,10 @@ const lines = Array.from({ length: N }, (_, i) => {
 inside(`cat > ${MGR}/messages.log`, lines);
 console.log(`     ${N} entries indexed, the longest call ${await refresh()} ms`);
 
-inside(`mv ${MGR}/messages.log ${MGR}/${ROTATED}; cat > ${MGR}/messages.log`, lines.slice(0, 1000));
+inside(
+  `mv ${MGR}/messages.log ${MGR}/${ROTATED}; cat > ${MGR}/messages.log`,
+  lines.slice(0, lines.indexOf('\n', 1000) + 1),
+);
 const afterRotation = await refresh();
 let status = await call('GET', 'index');
 check(
