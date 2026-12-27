@@ -667,7 +667,7 @@ The bodies of the writes have a record of their own, `write-contract.json`: for 
 operations, whether IRIS reads a body, the fields it knows and the ones it requires, as a real
 server answered (`scripts/live/write-contract.mjs --mutate --record`; CI runs `--check` against the image
 it publishes). `writeContract.ts` refuses what the record refuses, with the server's status and text, before any
-handler runs. Up to 1.7.3 the mock took any body, and five forms that every IRIS refused passed the tests
+handler runs. Up to 1.7.3 the mock took any body, and six forms that every IRIS refused passed the tests
 and worked in the demo. `e2e/forms.ts` then clicks every write of the source once, in the
 same steps on the mock (`e2e/write-forms.spec.ts`) and on a real instance
 (`e2e/live/write-forms.spec.ts`), and fails when the source holds a write that no step sends.

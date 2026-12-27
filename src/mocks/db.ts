@@ -418,6 +418,8 @@ export interface MockDb {
   services: ServiceRec[];
   webApps: WebAppRec[];
   auditEnabled: boolean;
+  /** SQL privileges granted (the row) or revoked (null) since the start, by namespace, grantee, object and action. */
+  sqlChanges: Record<string, Record<string, unknown> | null>;
   auditEvents: AuditEventRec[];
   webSessions: WebSessionRec[];
   sslConfigs: SslRec[];
@@ -2024,6 +2026,7 @@ export function createDb(): MockDb {
     services: seedServices(),
     webApps: seedWebApps(),
     auditEnabled: true,
+    sqlChanges: {},
     auditEvents: seedAuditEvents(),
     webSessions: seedWebSessions(),
     sslConfigs: seedSsl(),

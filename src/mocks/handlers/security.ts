@@ -100,6 +100,23 @@ function auditRecords(request: Request) {
   return rows.slice(0, max);
 }
 
+const sqlKey = (parts: (string | null | undefined)[]) => parts.map((p) => (p ?? '').toUpperCase()).join('|');
+
+/** The rows IRIS would list after the grants and revokes of this session. */
+function withSqlChanges<T extends Record<string, unknown>>(
+  base: T[],
+  owner: (string | null)[],
+  name: (row: T) => unknown[],
+): Record<string, unknown>[] {
+  const key = (row: T) => sqlKey([...owner, ...name(row).map(String)]);
+  const prefix = `${sqlKey(owner)}|`;
+  const length = base.length ? key(base[0]).split('|').length : 0;
+  const granted = Object.entries(mockDb.sqlChanges)
+    .filter(([k, row]) => row && k.startsWith(prefix) && k.split('|').length === length)
+    .map(([, row]) => row!);
+  return [...base.filter((row) => !(key(row) in mockDb.sqlChanges)), ...granted];
+}
+
 export const securityHandlers = [
   // ---- users ------------------------------------------------------------
   route('get', '/v2/security/users', SECURE, ({ request }) =>
@@ -635,13 +652,26 @@ export const securityHandlers = [
       },
     ];
     return ok(
-      ns === 'CLINICAL'
-        ? base.filter((b) => b.Object.startsWith('DICOM') || b.Object.startsWith('HL7'))
-        : base,
+      withSqlChanges(
+        ns === 'CLINICAL'
+          ? base.filter((b) => b.Object.startsWith('DICOM') || b.Object.startsWith('HL7'))
+          : base,
+        [ns, grantee],
+        (row) => [row.Object, row.Action],
+      ),
     );
   }),
   route('post', '/v2/security/sql-privilege/grant', SECURE, ({ request }) => {
     const q = new URL(request.url).searchParams;
+    mockDb.sqlChanges[sqlKey([q.get('namespace'), q.get('grantee'), q.get('object'), q.get('action')])] = {
+      Type: q.get('type') ?? 'TABLE',
+      Object: q.get('object'),
+      Action: q.get('action'),
+      GrantedBy: '_SYSTEM',
+      GrantOption: q.get('withGrant') === '1',
+      GrantedVia: q.get('grantee'),
+      HasColumnPriv: false,
+    };
     return ok(
       {},
       {
@@ -651,6 +681,8 @@ export const securityHandlers = [
   }),
   route('post', '/v2/security/sql-privilege/revoke', SECURE, ({ request }) => {
     const q = new URL(request.url).searchParams;
+    mockDb.sqlChanges[sqlKey([q.get('namespace'), q.get('grantee'), q.get('object'), q.get('action')])] =
+      null;
     return ok(
       {},
       {
@@ -658,19 +690,34 @@ export const securityHandlers = [
       },
     );
   }),
-  route('get', '/v2/security/sql-admin-privileges', SECURE, () =>
-    ok([
-      { Privilege: '%CREATE_TABLE', GrantOption: false, GrantedVia: '' },
-      { Privilege: '%ALTER_TABLE', GrantOption: false, GrantedVia: '' },
-      { Privilege: '%CREATE_VIEW', GrantOption: true, GrantedVia: '%Developer' },
-    ]),
-  ),
-  route('post', '/v2/security/sql-admin-privilege/grant', SECURE, ({ request }) =>
-    ok({}, { summary: `Granted ${new URL(request.url).searchParams.get('privilege')}` }),
-  ),
-  route('post', '/v2/security/sql-admin-privilege/revoke', SECURE, ({ request }) =>
-    ok({}, { summary: `Revoked ${new URL(request.url).searchParams.get('privilege')}` }),
-  ),
+  route('get', '/v2/security/sql-admin-privileges', SECURE, ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    return ok(
+      withSqlChanges(
+        [
+          { Privilege: '%CREATE_TABLE', GrantOption: false, GrantedVia: '' },
+          { Privilege: '%ALTER_TABLE', GrantOption: false, GrantedVia: '' },
+          { Privilege: '%CREATE_VIEW', GrantOption: true, GrantedVia: '%Developer' },
+        ],
+        [q.get('namespace'), q.get('grantee')],
+        (row) => [row.Privilege],
+      ),
+    );
+  }),
+  route('post', '/v2/security/sql-admin-privilege/grant', SECURE, ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    mockDb.sqlChanges[sqlKey([q.get('namespace'), q.get('grantee'), q.get('privilege')])] = {
+      Privilege: q.get('privilege'),
+      GrantOption: q.get('withGrant') === '1',
+      GrantedVia: '',
+    };
+    return ok({}, { summary: `Granted ${q.get('privilege')}` });
+  }),
+  route('post', '/v2/security/sql-admin-privilege/revoke', SECURE, ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    mockDb.sqlChanges[sqlKey([q.get('namespace'), q.get('grantee'), q.get('privilege')])] = null;
+    return ok({}, { summary: `Revoked ${q.get('privilege')}` });
+  }),
 
   // ---- web auth settings ---------------------------------------------------
   route('get', '/v2/security/web-auth', SECURE, () =>

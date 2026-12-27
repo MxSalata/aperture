@@ -165,7 +165,7 @@ describe('OAuth 2.0', () => {
         ServerDefinition: 'login.example.org',
         ClientType: 'public',
         SSLConfiguration: '',
-        RedirectionEndpoint: {},
+        RedirectionEndpoint: '',
       },
     );
     expect(created.status).toBe(201);

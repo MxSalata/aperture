@@ -71,7 +71,8 @@ export class Forms {
     void page.addInitScript(() =>
       addEventListener('DOMContentLoaded', () => {
         const style = document.createElement('style');
-        style.textContent = '.mantine-Notifications-root * { pointer-events: none !important; }';
+        style.textContent =
+          '.mantine-Notifications-root, .mantine-Notifications-root * { pointer-events: none !important; }';
         document.head.append(style);
       }),
     );
@@ -132,10 +133,14 @@ export class Forms {
     await this.button('Apply changes', d);
     await expect(d).toBeHidden();
   }
-  /** Filters the table and returns the one row with this text. */
-  async row(text: string): Promise<Locator> {
-    const row = this.page.locator('tbody tr').filter({ hasText: text }).first();
+  /** Filters the table and returns the row with this text; `exact`: the row with a cell of just that. */
+  async row(text: string, exact = false): Promise<Locator> {
+    const rows = this.page.locator('tbody tr');
+    const row = (
+      exact ? rows.filter({ has: this.page.getByText(text, { exact }) }) : rows.filter({ hasText: text })
+    ).first();
     const search = this.page.getByPlaceholder(/Filter|Search/).first();
+    await expect(rows.first()).toBeVisible();
     if (!(await row.isVisible()) && (await search.isVisible())) await search.fill(text);
     await expect(row).toBeVisible();
     return row;
@@ -143,6 +148,10 @@ export class Forms {
 
   /** The same Create a second time: refused before anything is sent. */
   async takenName(open: () => Promise<Locator>, op: string) {
+    // Five notices at most are shown at a time, and the refusal would wait for those of the steps before.
+    await this.page.evaluate(() => {
+      for (const b of document.querySelectorAll<HTMLElement>('.mantine-Notification-closeButton')) b.click();
+    });
     const from = this.writes.length;
     const d = await open();
     await this.button(/^(Create|Add)$/, d);
@@ -264,14 +273,15 @@ export class Forms {
     });
     await this.takenName(open, 'PUT /v2/security/resource');
     await this.sends(['PUT /v2/security/resource'], async () => {
-      await this.button('Edit', await this.row(NAME));
+      // A database's resource holds the name too.
+      await this.button('Edit', await this.row(NAME, true));
       const d = this.dialog(`Edit ${NAME}`);
       await d.getByLabel('Description').fill('edited');
       await this.button('Save', d);
       await this.apply(/Review changes/);
     });
     await this.sends(['DELETE /v2/security/resource'], async () => {
-      await this.button('Delete', await this.row(NAME));
+      await this.button('Delete', await this.row(NAME, true));
       await this.confirm('Delete resource', 'Delete');
     });
   }
@@ -446,7 +456,7 @@ export class Forms {
     });
     await expect(auditing).not.toBeChecked();
     await this.sends(['PUT /v2/security/audit/enabled'], () =>
-      this.page.getByRole('tabpanel', { name: 'Settings' }).getByText('Off', { exact: true }).click(),
+      this.page.getByRole('tabpanel', { name: 'Settings' }).getByRole('switch').click({ force: true }),
     );
     await expect(auditing).toBeChecked();
     await this.sends(['POST /v2/security/audit/record/purge'], async () => {
@@ -457,7 +467,7 @@ export class Forms {
       await this.page.getByLabel(/Type PURGE to confirm/).fill('PURGE');
       await this.page
         .getByRole('dialog', { name: 'Purge audit records' })
-        .last()
+        .filter({ hasText: 'Type PURGE to confirm' })
         .getByRole('button', { name: 'Purge', exact: true })
         .click();
     });
@@ -698,6 +708,8 @@ export class Forms {
     const file = this.page.getByRole('dialog').first();
     await this.sends(['POST /v2/journal/file/records'], () => this.button(/records/i, file));
     await this.sends(['POST /v2/journal/file/integrity-check'], () => this.button('Integrity check', file));
+    await this.page.keyboard.press('Escape');
+    await expect(file).toBeHidden();
     await this.on.go('/tasks');
     await this.on.go('/journal');
     await this.page.getByRole('tab', { name: 'Settings' }).click();
@@ -730,7 +742,7 @@ export class Forms {
       await this.button('Send', d);
     });
     if (!this.on.pid) return;
-    await (await this.row(this.on.pid)).click();
+    await (await this.row(this.on.pid, true)).click();
     await this.sends(['POST /v2/process/suspend'], () => this.button('Suspend'));
     await this.sends(['POST /v2/process/resume'], () => this.button('Resume'));
     await this.sends(['POST /v2/process/terminate'], async () => {
