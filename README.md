@@ -128,7 +128,7 @@ One container: the official IRIS Community 2026.2 image with Aperture installed 
 docker run -d --name aperture -p 127.0.0.1:52773:52773 ghcr.io/mxsalata/aperture
 ```
 
-Then open http://localhost:52773/aperture/index.html and sign in as `_SYSTEM` (or `SuperUser`) with `SYS`, the image's demonstration password. For anything but a try-out, give the container a password of its own with `-e IRIS_PASSWORD=...`: it becomes the password of the accounts people sign in with (`_SYSTEM`, `SuperUser`, `Admin` and the others that are enabled) at the container's first start, and a restart keeps any password changed in IRIS since. One account keeps the image's own: `CSPSystem`, which the Web Gateway inside the container signs in with. It holds no role, and the SysAdmin API refuses it (403). To keep it running with a password of its own, use [Docker Compose](https://github.com/MxSalata/aperture#docker-compose).
+Then open http://localhost:52773/aperture/index.html and sign in as `_SYSTEM` (or `SuperUser`) with `SYS`, the image's demonstration password. For anything but a try-out, give the container a password of its own with `-e IRIS_PASSWORD=...`: it becomes the password of the accounts people sign in with (`_SYSTEM`, `SuperUser`, `Admin` and the others that are enabled) at the container's first start, and a restart keeps any password changed in IRIS since. IRIS's rules apply: by default 3 to 255 letters, digits and punctuation. When IRIS refuses it, `SYS` does not stay in force: the accounts get a random password that nobody knows, the log says so (`docker logs aperture`), and a container started with a valid password sets it. One account keeps the image's own: `CSPSystem`, which the Web Gateway inside the container signs in with. It holds no role, and the SysAdmin API refuses it (403). To keep it running with a password of its own, use [Docker Compose](https://github.com/MxSalata/aperture#docker-compose).
 
 CI publishes the image only after checking it against the SysAdmin API: with a password set at start, across a restart, and with the demonstration password. `latest` and an immutable `main-<sha>` tag come from `main` (the version's tag once, when it is new), `edge` from a feature branch.
 
@@ -145,7 +145,7 @@ Two files in a folder, with no clone and no build:
    curl -fsSLO https://raw.githubusercontent.com/MxSalata/aperture/main/docker-compose.yml
    ```
 
-2. Beside it, create a file named `.env` with the password of the instance's accounts (`_SYSTEM`, `SuperUser` and the image's others). IRIS's rules apply: by default 3 to 32 letters, digits and punctuation.
+2. Beside it, create a file named `.env` with the password of the instance's accounts (`_SYSTEM`, `SuperUser` and the image's others). IRIS's rules apply: by default 3 to 255 letters, digits and punctuation. With a password IRIS refuses, nobody can sign in, not even with `SYS`: change it here and run `docker compose up -d` again.
 
    ```ini
    IRIS_PASSWORD=choose-a-password
@@ -197,8 +197,13 @@ services:
     ports:
       - '${APERTURE_BIND:-127.0.0.1}:52773:52773'
       - '${APERTURE_BIND:-127.0.0.1}:1972:1972'
+    # Unhealthy too when IRIS refused IRIS_PASSWORD and the published password SYS could not be switched off.
     healthcheck:
-      test: ['CMD-SHELL', 'iris qlist IRIS | grep -q running']
+      test:
+        [
+          'CMD-SHELL',
+          'test ! -e /home/irisowner/aperture/.sys-password-in-force && iris qlist IRIS | grep -q running',
+        ]
       interval: 10s
       timeout: 5s
       retries: 30

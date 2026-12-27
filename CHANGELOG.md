@@ -2,6 +2,16 @@
 
 ## 1.7.4 - Forms IRIS refused, and logs that rotate (27 December 2026)
 
+**A refused `IRIS_PASSWORD` no longer leaves SYS in force**
+
+- Up to 1.7.3, when IRIS refused the password given to the container (by default one of fewer than 3 or more than 255 characters), the published
+  password `SYS` stayed in force on every account of the image, `_SYSTEM` included, and only a line in the log said so. Now
+  those accounts get a random password, and the log says what to do. If SYS cannot be switched off, the container is unhealthy.
+  **On 1.7.3 or older, check:** if `_SYSTEM` still signs in with `SYS`, change the password of `_SYSTEM`, `SuperUser`, `Admin`
+  and the other enabled accounts in IRIS.
+- Without `IRIS_PASSWORD`, the log warns that the accounts have the published password. The README and `.env.example` gave 32
+  characters as the most IRIS takes; it is 255.
+
 **Forms that IRIS 2026.2 refused**
 
 - **Create user, New task, routine mapping, Truncate, Expand into new volume and Clear counters** were refused by

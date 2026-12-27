@@ -323,8 +323,14 @@ jobs:
             sleep 5
           done
           docker logs aperture-default 2>&1 | grep -i "aperture image" || true
+          warned=$(docker logs aperture-default 2>&1 | grep -c "WARNING: IRIS_PASSWORD is not set" || true)
           docker rm -f aperture-default >/dev/null
           [ "$code" = "200" ] || { echo "_SYSTEM/SYS did not sign in (last HTTP status: '$code')"; exit 1; }
+          [ "$warned" = "1" ] || { echo "The log does not warn of the published password"; exit 1; }
+      # A password IRIS refuses must not leave the published one in force; the same data with a valid
+      # password signs in again.
+      - name: A refused IRIS_PASSWORD switches SYS off, and a valid one signs in afterwards
+        run: bash scripts/live/refused-password.sh aperture-iris:local
       - name: Publish the checked image
         if: github.event_name == 'push'
         run: |

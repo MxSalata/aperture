@@ -30,8 +30,13 @@ services:
     ports:
       - '${APERTURE_BIND:-127.0.0.1}:52773:52773'
       - '${APERTURE_BIND:-127.0.0.1}:1972:1972'
+    # Unhealthy too when IRIS refused IRIS_PASSWORD and the published password SYS could not be switched off.
     healthcheck:
-      test: ['CMD-SHELL', 'iris qlist IRIS | grep -q running']
+      test:
+        [
+          'CMD-SHELL',
+          'test ! -e /home/irisowner/aperture/.sys-password-in-force && iris qlist IRIS | grep -q running',
+        ]
       interval: 10s
       timeout: 5s
       retries: 30
