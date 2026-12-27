@@ -281,6 +281,17 @@ jobs:
           IRIS_URL: http://localhost:52773
           IRIS_USER: _SYSTEM
           PORTAL_URL: http://localhost:52773/aperture/index.html
+      # The mock refuses what this record says IRIS refuses, so the record has to be what IRIS does.
+      - name: The recorded write contract is what this IRIS accepts
+        run: node scripts/live/write-contract.mjs --mutate --check
+        env:
+          IRIS_URL: http://localhost:52773
+          IRIS_USER: _SYSTEM
+      - name: The wording index survives the rotation of a large log
+        run: node scripts/live/rotation-check.mjs aperture-iris
+        env:
+          IRIS_URL: http://localhost:52773
+          IRIS_USER: _SYSTEM
       # IRIS_PASSWORD is applied at the container's first start only (apply-password.sh), so a
       # password an administrator changes in IRIS afterwards must survive a restart.
       - name: A password changed in IRIS survives a restart

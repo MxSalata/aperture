@@ -650,7 +650,7 @@ install test of the IPM package.
 The same handlers run under Node for Vitest (`src/test/setup.ts`) and in Chromium for Playwright.
 
 Because the mock is the oracle of both test suites and of the demo, `src/mocks/__tests__/contract.test.ts`
-checks its answers against two oracles. The specification: every parameterless GET and the detail
+checks its answers against two oracles, and a third record covers what it is sent. The specification: every parameterless GET and the detail
 reads the screens edit are validated against their response schemas (type, enum, items,
 properties). A mock that drifted from the spec would otherwise make the tests agree with the mock
 and not with IRIS, which is how a role editor written for `Resources: string[]` survived while the
@@ -663,6 +663,15 @@ screens that were broken against every real instance. Where the server contradic
 mock follows the server and `DOCUMENTED_DIVERGENCE` names the answer paths and the evidence; an
 entry the mock no longer needs fails the test.
 
+The bodies of the writes have a record of their own, `write-contract.json`: for each of the 154
+operations, whether IRIS reads a body, the fields it knows and the ones it requires, as a real
+server answered (`scripts/live/write-contract.mjs --mutate --record`; CI runs `--check` against the image
+it publishes). `writeContract.ts` refuses what the record refuses, with the server's status and text, before any
+handler runs. Up to 1.7.3 the mock took any body, and five forms that every IRIS refused passed the tests
+and worked in the demo. `e2e/forms.ts` then clicks every write of the source once, in the
+same steps on the mock (`e2e/write-forms.spec.ts`) and on a real instance
+(`e2e/live/write-forms.spec.ts`), and fails when the source holds a write that no step sends.
+
 `e2e/a11y.spec.ts` runs axe-core (WCAG 2.1 A/AA) over the sign-in page and the main screens in
 light, pastel, dark, and both high-contrast modes (Playwright emulates `prefers-color-scheme` and
 `prefers-contrast`; Pastel is the stored device setting, written before the page loads). Serious
@@ -673,6 +682,10 @@ surfaces it sits on, so any `color="…"` prop is legible without a local overri
 
 ## 7. Extending
 
+- **A form that creates:** the API has no PUT that only creates, so send it through `createOnly`
+  (`api/createOnly.ts`): it reads the name first and sends nothing when it is taken. If somebody else creates
+  it between the two requests, IRIS answers 200 instead of 201, and the form says that it has changed theirs.
+  Add its steps to `e2e/forms.ts`.
 - **New screen for an existing group:** copy a feature folder, use `result(api().GET(...))` with the
   typed path, add the route in `routes.tsx` and a nav item in `features/shell/nav.ts` with its
   privileges.

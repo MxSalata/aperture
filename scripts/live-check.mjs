@@ -362,6 +362,16 @@ try {
         `HTTP ${read.status}, ${lines} whole lines from bytes ${win?.start ?? '?'}-${win?.end ?? '?'} of ${win?.size ?? '?'}`,
       );
 
+      const huge = await fetch(
+        `${IRIS_URL}/api/aperture/logs/read?file=${encodeURIComponent(first.id)}&before=1e400`,
+        { headers: { Accept: 'application/json', Authorization: basic } },
+      );
+      hardFailure |= !record(
+        'Log reader refuses a position that is no whole number',
+        huge.status === 400,
+        `HTTP ${huge.status}`,
+      );
+
       // 5d. The wording index behind "similar entries" (Aperture.LogIndex, IRIS Vector Search):
       // what it holds, then, as the portal does, bounded refreshes while it is behind (GET
       // /logs/similar reads only), and one similar query for the newest stamped entry of the window.

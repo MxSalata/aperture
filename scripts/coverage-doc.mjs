@@ -104,6 +104,11 @@ const WRITES = {
   'PUT /v2/security/oauth2/resource-server/mapping': `refused: \`Service\` "CSP" answers 500 (datatype validation) ([sample-data.json](${H28}/sample-data.json))`,
 };
 
+// Every write form clicked once in a browser (e2e/live/write-forms.spec.ts).
+const FORMS = 'verification/2026-12-27-iris-community-2026.2/write-forms.json';
+for (const [id, status] of Object.entries(JSON.parse(readFileSync(join('docs', FORMS), 'utf8')).accepted))
+  WRITES[id] ??= ev(FORMS, `${status}, sent by the form`);
+
 const byId = new Map(live.results.map((r) => [r.id, r]));
 function liveCell(op) {
   if (WRITES[op.id]) return WRITES[op.id];
@@ -156,7 +161,7 @@ out.push(row('Verified on the real instance', verified));
 out.push(row('Answered by the online demo', (o) => mock.has(o.id)));
 out.push('');
 out.push(
-  '"Verified" means an answer read back from the instance: every GET that could be called with an object that exists (sample objects were created for the ones that had none, see `scripts/live/sample-data.mjs`), and every write in the evidence folders, each undone after its check. Writes that stop, delete or reconfigure what an instance runs on (terminating processes, dismounting or deleting databases, switching journals, licence and mirror changes) were not run here; the demo answers most of them.',
+  '"Verified" means an answer read back from the instance: every GET that could be called with an object that exists (sample objects were created for the ones that had none, see `scripts/live/sample-data.mjs`), and every write in the evidence folders, each undone after its check. The writes the screens send were each made with their form on IRIS Community 2026.2, in a throwaway container (`e2e/live/write-forms.spec.ts`). Others that reconfigure what an instance runs on (mirror changes, a new licence) were not run. What the body of every write may and must hold is recorded for all of them in `src/mocks/write-contract.json`.',
 );
 out.push('');
 out.push(
