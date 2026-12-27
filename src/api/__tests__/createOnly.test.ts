@@ -31,6 +31,19 @@ describe('createOnly: Create never overwrites', () => {
     const error = await createOnly('Role "A"', () => failure(404), written(200)).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AlreadyExistsError);
     expect((error as AlreadyExistsError).written).toBe(true);
-    expect((error as Error).message).toMatch(/created by somebody else in the moment/);
+    expect((error as Error).message).toMatch(/created by somebody else at the same moment/);
+  });
+
+  it('says the name is taken when IRIS refuses the later of two creates', async () => {
+    const summary = "ERROR #5805: ID key not unique for extent 'Security.Roles'";
+    const late = () => Promise.reject(new ApiError({ status: 500, message: summary, summary } as never));
+    const error = await createOnly('Role "A"', () => failure(404), late).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AlreadyExistsError);
+    expect((error as Error).message).toMatch(/already exists\. Nothing was changed/);
+  });
+
+  it('leaves any other refusal of the write as it is', async () => {
+    const refused = () => failure(500);
+    await expect(createOnly('Role "A"', () => failure(404), refused)).rejects.toThrow(ApiError);
   });
 });

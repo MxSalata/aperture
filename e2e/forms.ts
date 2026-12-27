@@ -25,20 +25,56 @@ interface Write {
   op: string;
   status: number;
   text: string;
+  /** What the body looks like: field names, null for a plain value, one item for a list. */
+  body?: unknown;
+}
+
+function shape(value: unknown): unknown {
+  if (Array.isArray(value)) return value.slice(0, 1).map(shape);
+  if (typeof value !== 'object' || value === null) return null;
+  const fields = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
+  return Object.fromEntries(fields.map(([k, v]) => [k, shape(v)]));
 }
 
 const API = '/api/admin';
 
-/** Every write to the SysAdmin API the page has sent, with its answer. */
+/**
+ * Every write to the SysAdmin API the page has sent, with its answer. The mock answers from a service
+ * worker, whose requests reach the test without their body, so the page tells it before it sends one.
+ */
 export function recordWrites(page: Page): Write[] {
   const writes: Write[] = [];
+  const sent = new Map<string, string>();
+  const opOf = (method: string, url: string) => {
+    const path = new URL(url).pathname;
+    return method === 'GET' || method === 'OPTIONS' || !path.includes(`${API}/v2/`)
+      ? null
+      : `${method} ${path.slice(path.indexOf(API) + API.length)}`;
+  };
+  void page.exposeFunction('noteWrite', (method: string, url: string, body: string) => {
+    const op = opOf(method, url);
+    if (op) sent.set(op, body);
+  });
+  void page.addInitScript(() => {
+    type Noting = { noteWrite: (method: string, url: string, body: string) => Promise<void> };
+    const send = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      if (request.method !== 'GET')
+        await (window as unknown as Noting).noteWrite(
+          request.method,
+          request.url,
+          await request.clone().text(),
+        );
+      return send(request);
+    };
+  });
   page.on('response', async (r) => {
-    const method = r.request().method();
-    const path = new URL(r.url()).pathname;
-    if (method === 'GET' || method === 'OPTIONS' || !path.includes(`${API}/v2/`)) return;
-    const op = `${method} ${path.slice(path.indexOf(API) + API.length)}`;
+    const op = opOf(r.request().method(), r.url());
+    if (!op) return;
+    const body = sent.get(op);
     const text = r.status() >= 400 ? await r.text().catch(() => '') : '';
-    writes.push({ op, status: r.status(), text });
+    writes.push({ op, status: r.status(), text, ...(body ? { body: shape(JSON.parse(body)) } : {}) });
   });
   return writes;
 }
@@ -444,9 +480,10 @@ export class Forms {
         await toggle.click({ force: true });
         await expect(toggle).toBeChecked({ checked: !before });
       });
-    await this.sends(['POST /v2/security/audit/event/clear-count'], async () =>
-      this.button('Clear counters', await this.row(event)),
-    );
+    await this.sends(['POST /v2/security/audit/event/clear-count'], async () => {
+      await this.button('Clear counters', await this.row(event));
+      await this.confirm('Clear counters', 'Clear');
+    });
     await this.page.getByRole('tab', { name: 'Settings' }).click();
     const auditing = this.page.getByRole('tabpanel', { name: 'Settings' }).getByRole('switch');
     await expect(auditing).toBeChecked();
@@ -682,12 +719,14 @@ export class Forms {
     });
   }
 
-  /** The database, and on IRIS the two that enabling interoperability made inside its directory. */
+  /** The database, and on IRIS those that enabling interoperability made inside its directory: two on 2026.2, one on 2026.3. */
   async deleteDatabase() {
     const dir = `${this.on.mgr}apertureform/`;
     const all: [string, string][] = [[DB, dir]];
-    if (this.on.live)
-      for (const suffix of ['ENSTEMP', 'SECONDARY'])
+    await this.on.go('/databases');
+    await this.row(DB);
+    for (const suffix of ['ENSTEMP', 'SECONDARY'])
+      if (await this.page.getByText(`${DB}${suffix}`, { exact: true }).count())
         all.unshift([`${DB}${suffix}`, `${dir}${`${DB}${suffix}`.toLowerCase()}/`]);
     for (const [name, where] of all) {
       await this.on.go(`/databases/detail?dir=${encodeURIComponent(where)}&name=${name}`);
@@ -765,6 +804,22 @@ export class Forms {
       await this.button('Activate', d);
       await this.confirm('Activate this license key', 'Activate');
     });
+  }
+
+  /** Each different body the steps have sent, by operation (form-bodies.json). */
+  bodies(): Record<string, { created?: true; body?: unknown }[]> {
+    const out = new Map<string, Set<string>>();
+    for (const { op, status, body } of this.writes) {
+      if (!out.has(op)) out.set(op, new Set());
+      out.get(op)!.add(JSON.stringify({ ...(status === 201 ? { created: true } : {}), body }));
+    }
+    const sorted = [...out].sort(([a], [b]) => (a < b ? -1 : 1));
+    return Object.fromEntries(
+      sorted.map(([op, all]) => [
+        op,
+        [...all].sort().map((t) => JSON.parse(t) as { created?: true; body?: unknown }),
+      ]),
+    );
   }
 
   /** The writes of the source that no step sent. */

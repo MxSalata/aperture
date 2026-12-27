@@ -1,6 +1,6 @@
 /**
  * The mock refuses the bodies IRIS refuses, from the record of a real server
- * (src/mocks/write-contract.json). The first cases are the forms of 1.7.3 that every IRIS refused
+ * (src/mocks/write-contract.json). The first cases are the forms of 1.7.3 that IRIS 2026.2 refused
  * while the mock let them through.
  */
 import { beforeEach, describe, expect, it } from 'vitest';

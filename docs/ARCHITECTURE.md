@@ -309,7 +309,8 @@ used alike by the status, the refresh and the search). Up to 1.7.3 a rotation de
 the old name one by one, which an HNSW index makes slow and very heavy on the journal: 12,000
 entries worded alike took more than the web server's 60 seconds and about 2 GB of journal, then
 rolled back, and so again at every refresh. Rows whose file is gone (a log deleted, or cut short)
-are left out of every answer at once; when they are a tenth of the index, the next refresh empties
+are left out of every answer at once, by the query itself, which then compares every row left instead of asking the vector
+index; when they are a tenth of the index, the next refresh empties
 it (`%KillExtent`, a kill of whole globals: a few journal records) and builds it again from the files
 in the usual bounded calls. The watermarks go first and each file gets its new one before its
 entries, so whatever stops a refresh, a restart included, the next one goes on from there. Emptying
@@ -666,8 +667,9 @@ entry the mock no longer needs fails the test.
 The bodies of the writes have a record of their own, `write-contract.json`: for each of the 154
 operations, whether IRIS reads a body, the fields it knows and the ones it requires, as a real
 server answered (`scripts/live/write-contract.mjs --mutate --record`; CI runs `--check` against the image
-it publishes). `writeContract.ts` refuses what the record refuses, with the server's status and text, before any
-handler runs. Up to 1.7.3 the mock took any body, and six forms that every IRIS refused passed the tests
+it publishes, which reports every difference and fails only when the server would refuse a body in `e2e/form-bodies.json`,
+what the forms send). `writeContract.ts` refuses what the record refuses, with the server's status and text, before any
+handler runs. Up to 1.7.3 the mock took any body, and six forms that IRIS 2026.2 refused passed the tests
 and worked in the demo. `e2e/forms.ts` then clicks every write of the source once, in the
 same steps on the mock (`e2e/write-forms.spec.ts`) and on a real instance
 (`e2e/live/write-forms.spec.ts`), and fails when the source holds a write that no step sends.
@@ -684,7 +686,8 @@ surfaces it sits on, so any `color="…"` prop is legible without a local overri
 
 - **A form that creates:** the API has no PUT that only creates, so send it through `createOnly`
   (`api/createOnly.ts`): it reads the name first and sends nothing when it is taken. If somebody else creates
-  it between the two requests, IRIS answers 200 instead of 201, and the form says that it has changed theirs.
+  it between the two requests, IRIS refuses the second (`ERROR #5805`, shown as a name that is taken) or answers 200 instead of
+  201, and the form says that it may have changed theirs.
   Add its steps to `e2e/forms.ts`.
 - **New screen for an existing group:** copy a feature folder, use `result(api().GET(...))` with the
   typed path, add the route in `routes.tsx` and a nav item in `features/shell/nav.ts` with its

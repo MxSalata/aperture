@@ -110,7 +110,13 @@ function EventsTab() {
               aria-label="Clear counters"
               onClick={(e) => {
                 stop(e);
-                clear.mutate(row.original.EventName ?? '');
+                const id = row.original.EventName ?? '';
+                confirmDanger({
+                  title: 'Clear counters',
+                  message: `Set the counters of ${id} back to zero? This cannot be undone. The audit records stay.`,
+                  confirmLabel: 'Clear',
+                  onConfirm: () => clear.mutateAsync(id),
+                });
               }}
             >
               <IconEraser size={14} />

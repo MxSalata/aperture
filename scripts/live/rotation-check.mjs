@@ -49,10 +49,14 @@ const entriesOf = (status, id) => status.files.find((f) => f.id === id)?.lines ?
 
 // Entries worded alike, only the numbers differ: the dearest case for the index.
 const stamp = (i) => new Date(Date.UTC(1999, 0, 1) + i * 1000).toISOString();
-const lines = Array.from({ length: N }, (_, i) => {
-  const t = stamp(i);
-  return `${t.slice(5, 7)}/${t.slice(8, 10)}/${t.slice(2, 4)}-${t.slice(11, 19)}:000 (${1000 + i}) 0 [Generic.Event] Rotation check, entry ${i}\n`;
-}).join('');
+const entries = (n, text) =>
+  Array.from({ length: n }, (_, i) => {
+    const t = stamp(i);
+    return `${t.slice(5, 7)}/${t.slice(8, 10)}/${t.slice(2, 4)}-${t.slice(11, 19)}:000 (${1000 + i}) 0 [Generic.Event] ${text}, entry ${i}\n`;
+  }).join('');
+// The time in the wording: a second run on the same instance must not look like the first one's log.
+const wording = `Rotation check ${Date.now()}`;
+const lines = entries(N, wording);
 
 inside(`cat > ${MGR}/messages.log`, lines);
 console.log(`     ${N} entries indexed, the longest call ${await refresh()} ms`);
@@ -84,4 +88,24 @@ check(
   'and the index is built again without them',
   status.hidden === 0 && !status.stale && rebuild < 15_000,
   `${status.lines} entries, the longest call ${rebuild} ms`,
+);
+
+// A deleted log too small for a rebuild: its entries, nearer than most live ones, must not crowd those out.
+const moved = (when) =>
+  `The licence server moved to another machine and every client has to sign in again before ${when}`;
+const others = 12;
+const first = entries(N / 2, wording);
+inside(`cat > ${MGR}/${ROTATED}`, entries(400, moved('noon')));
+inside(`cat > ${MGR}/messages.log`, first + entries(1, moved('noon')) + entries(others, moved('midnight')));
+await refresh();
+inside(`rm ${MGR}/${ROTATED}`);
+status = await call('GET', 'index');
+const { summary, matches, ms } = await call(
+  'GET',
+  `similar?file=messages.log&offset=${Buffer.byteLength(first)}&limit=100`,
+);
+check(
+  'entries of a deleted log do not hide the live ones worded alike',
+  status.hidden === 400 && !status.stale && summary.similar === others + 1 && !summary.capped,
+  `${summary.similar} of ${others + 1} seen, ${matches.length} matches, ${status.hidden} hidden, ${ms} ms`,
 );

@@ -361,15 +361,21 @@ ClassMethod SimilarPython(pydir, catalog, file, path, offset, limit, topk, same,
         return json.dumps({"entry": entry, "matches": [], "summary": {"similar": 0, "of": 0, "first": "", "last": "", "threshold": same},
                            "method": "cosine similarity over hashed words (IRIS Vector Search, HNSW index)"})
     vector = av.literal(av.vectorise(text))
-    query = ("SELECT TOP %d LogFile, ByteOffset, Stamp, Severity, Category, Entry, "
-           "VECTOR_COSINE(Embedding, TO_VECTOR(?, DOUBLE, %d)) AS Score FROM Aperture.LogLine "
-           "ORDER BY VECTOR_COSINE(Embedding, TO_VECTOR(?, DOUBLE, %d)) DESC" % (topk, dims, dims))
     # The file each key stands for today; an entry whose file is gone cannot be opened and is left out.
     files = [f for f in json.loads(str(catalog)) if f.get("kind") == "messages"]
     live, _ = aperture_marks.match(files, json.loads(iris.cls("Aperture.LogIndex").Marks()))
     names = {mark["key"]: name for name, mark in live.items()}
+    # Until such entries are cleared they could take every place among the nearest, so the query itself
+    # leaves them out, and compares every entry left rather than ask the vector index.
+    counts = {row[0].upper(): int(row[1]) for row in sql.rows("SELECT LogFile, COUNT(*) FROM Aperture.LogLine GROUP BY LogFile")}
+    keys = list(names) if aperture_marks.hidden(counts, live) else []
+    query = ("SELECT TOP %d LogFile, ByteOffset, Stamp, Severity, Category, Entry, "
+           "VECTOR_COSINE(Embedding, TO_VECTOR(?, DOUBLE, %d)) AS Score FROM %s Aperture.LogLine %s "
+           "ORDER BY VECTOR_COSINE(Embedding, TO_VECTOR(?, DOUBLE, %d)) DESC" % (
+               topk, dims, "%IGNOREINDEX Wording" if keys else "",
+               "WHERE LogFile IN (%s)" % ", ".join("?" * len(keys)) if keys else "", dims))
     rows = []
-    for row in sql.rows(query, vector, vector):
+    for row in sql.rows(query, vector, *keys, vector):
         if row[0] not in names:
             continue
         rows.append({

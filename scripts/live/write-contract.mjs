@@ -15,13 +15,17 @@
 //   node --env-file=$HOME/.aperture/iris-live.env scripts/live/write-contract.mjs --mutate --record
 //   node --env-file=$HOME/.aperture/iris-live.env scripts/live/write-contract.mjs --mutate --check
 //
-// --record writes src/mocks/write-contract.json; --check compares it with the server and exits 1 on
-// a difference (CI runs it against the image it publishes).
+// --record writes src/mocks/write-contract.json. --check says where the server differs from it, and
+// exits 1 only when the server would refuse a body that a form of the portal sends
+// (e2e/form-bodies.json): a newer IRIS may take more than the record says, and that breaks nothing.
+// CI runs it against the image it publishes.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { formRefusals } from './form-refusals.mjs';
 import { account, basicHeader, http } from './lib.mjs';
 import { doc, index, resolveSchema } from './spec.mjs';
 
 const FILE = new URL('../../src/mocks/write-contract.json', import.meta.url);
+const FORMS = new URL('../../e2e/form-bodies.json', import.meta.url);
 const argv = process.argv.slice(2);
 const mode = argv.includes('--record') ? 'record' : argv.includes('--check') ? 'check' : null;
 if (!mode || !argv.includes('--mutate')) {
@@ -198,10 +202,16 @@ if (mode === 'record') {
   const different = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k]).sort();
   for (const k of different)
     console.log(`${k}: recorded ${a[k] ?? 'nothing'}, the server says ${b[k] ?? 'nothing'}`);
-  console.log(
-    different.length
-      ? `${different.length} differences: the mock no longer refuses what this IRIS refuses`
-      : `The write contract holds: ${Object.keys(operations).length} operations on ${serverVersion}`,
-  );
-  process.exitCode = different.length ? 1 : 0;
+  const note = (kind, text) => console.log(process.env.GITHUB_ACTIONS ? `::${kind}::${text}` : text);
+  const refused = formRefusals(operations, JSON.parse(readFileSync(FORMS, 'utf8')));
+  if (!different.length)
+    console.log(`The write contract holds: ${Object.keys(operations).length} operations on ${serverVersion}`);
+  else
+    note(
+      'warning',
+      `${different.length} differences from the recorded write contract on ${serverVersion}: record it again when this is the version to follow`,
+    );
+  for (const text of refused) note('error', `This IRIS would refuse a form: ${text}`);
+  if (!refused.length) console.log('Every body the forms send is one this IRIS takes');
+  process.exitCode = refused.length ? 1 : 0;
 }

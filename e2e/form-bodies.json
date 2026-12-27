@@ -1,0 +1,441 @@
+{
+  "DELETE /v2/database": [{}],
+  "DELETE /v2/database-dir": [{}],
+  "DELETE /v2/namespace": [{}],
+  "DELETE /v2/namespace/global-mapping": [{}],
+  "DELETE /v2/namespace/package-mapping": [{}],
+  "DELETE /v2/namespace/routine-mapping": [{}],
+  "DELETE /v2/security/resource": [{}],
+  "DELETE /v2/security/role": [{}],
+  "DELETE /v2/security/ssl-configuration": [{}],
+  "DELETE /v2/security/user": [{}],
+  "DELETE /v2/task": [{}],
+  "DELETE /v2/wallet/collection": [{}],
+  "DELETE /v2/wallet/secret": [{}],
+  "DELETE /v2/web-app": [{}],
+  "POST /v2/database-dir": [
+    {
+      "created": true,
+      "body": {
+        "BlockSize": null,
+        "Directory": null,
+        "Encrypted": null,
+        "GlobalJournalState": null,
+        "Size": null
+      }
+    }
+  ],
+  "POST /v2/database-dir/compact": [
+    {
+      "body": {
+        "TargetFreeSpace": null
+      }
+    }
+  ],
+  "POST /v2/database-dir/defragment": [{}],
+  "POST /v2/database-dir/dismount": [{}],
+  "POST /v2/database-dir/expand-volume": [
+    {
+      "body": {
+        "InitialSize": null
+      }
+    }
+  ],
+  "POST /v2/database-dir/info": [{}],
+  "POST /v2/database-dir/integrity-check": [
+    {
+      "body": {
+        "Databases": [
+          {
+            "Directory": null
+          }
+        ]
+      }
+    }
+  ],
+  "POST /v2/database-dir/modify-size": [
+    {
+      "body": {
+        "Size": null
+      }
+    }
+  ],
+  "POST /v2/database-dir/mount": [
+    {
+      "body": {}
+    }
+  ],
+  "POST /v2/database-dir/truncate": [
+    {
+      "body": {
+        "TargetSize": null
+      }
+    }
+  ],
+  "POST /v2/journal/file/integrity-check": [
+    {
+      "body": {}
+    }
+  ],
+  "POST /v2/journal/file/records": [{}],
+  "POST /v2/journal/switch-dir": [{}],
+  "POST /v2/journal/switch-file": [{}],
+  "POST /v2/license/key/validate": [
+    {
+      "body": {
+        "Key": null
+      }
+    }
+  ],
+  "POST /v2/namespace/copy-mappings": [
+    {
+      "body": {
+        "DestinationNamespace": null,
+        "SourceNamespace": null
+      }
+    }
+  ],
+  "POST /v2/namespace/enable-interop": [{}],
+  "POST /v2/process/broadcast": [
+    {
+      "body": {
+        "Message": null,
+        "PidList": [null]
+      }
+    }
+  ],
+  "POST /v2/process/resume": [{}],
+  "POST /v2/process/suspend": [{}],
+  "POST /v2/process/terminate": [{}],
+  "POST /v2/security/audit/event/clear-count": [
+    {
+      "body": {}
+    }
+  ],
+  "POST /v2/security/audit/record/purge": [
+    {
+      "body": {
+        "BeginDateTime": null,
+        "EndDateTime": null
+      }
+    }
+  ],
+  "POST /v2/security/sql-admin-privilege/grant": [{}],
+  "POST /v2/security/sql-admin-privilege/revoke": [{}],
+  "POST /v2/security/sql-privilege/grant": [{}],
+  "POST /v2/security/sql-privilege/revoke": [{}],
+  "POST /v2/security/ssl-configuration/test": [
+    {
+      "body": {
+        "Host": null,
+        "Port": null
+      }
+    }
+  ],
+  "POST /v2/security/user": [
+    {
+      "created": true,
+      "body": {
+        "Password": null,
+        "User": {
+          "ChangePassword": null,
+          "Comment": null,
+          "EmailAddress": null,
+          "Enabled": null,
+          "FullName": null,
+          "NameSpace": null,
+          "Roles": []
+        }
+      }
+    }
+  ],
+  "POST /v2/security/user/password": [
+    {
+      "body": {
+        "NewPassword": null
+      }
+    }
+  ],
+  "POST /v2/task": [
+    {
+      "created": true,
+      "body": {
+        "DailyEndTime": null,
+        "DailyFrequency": null,
+        "DailyFrequencyTime": null,
+        "DailyIncrement": null,
+        "DailyStartTime": null,
+        "Description": null,
+        "EmailOnCompletion": [],
+        "EmailOnError": [],
+        "EmailOnExpiration": [],
+        "EmailOutput": null,
+        "EndDate": null,
+        "Expires": null,
+        "ExpiresDays": null,
+        "ExpiresHours": null,
+        "ExpiresMinutes": null,
+        "IsBatch": null,
+        "MirrorStatus": null,
+        "Name": null,
+        "NameSpace": null,
+        "OpenOutputFile": null,
+        "OutputDirectory": null,
+        "OutputFileIsBinary": null,
+        "OutputFilename": null,
+        "Priority": null,
+        "RescheduleOnStart": null,
+        "RunAfterGUID": null,
+        "RunAsUser": null,
+        "Settings": {},
+        "StartDate": null,
+        "SuspendOnError": null,
+        "SuspendTerminated": null,
+        "TaskClass": null,
+        "TimePeriod": null,
+        "TimePeriodDay": null,
+        "TimePeriodEvery": null
+      }
+    }
+  ],
+  "POST /v2/task/manager/resume": [{}],
+  "POST /v2/task/manager/suspend": [{}],
+  "POST /v2/task/resume": [{}],
+  "POST /v2/task/run": [
+    {
+      "body": {
+        "Datetime": null,
+        "RunNow": null
+      }
+    },
+    {
+      "body": {
+        "RunNow": null
+      }
+    }
+  ],
+  "POST /v2/task/suspend": [
+    {
+      "body": {}
+    }
+  ],
+  "PUT /v2/database": [
+    {
+      "body": {
+        "MountRequired": null
+      }
+    },
+    {
+      "created": true,
+      "body": {
+        "ClusterMountMode": null,
+        "Directory": null,
+        "MountAtStartup": null,
+        "MountRequired": null
+      }
+    }
+  ],
+  "PUT /v2/database-dir": [
+    {
+      "body": {
+        "ExpansionSize": null
+      }
+    }
+  ],
+  "PUT /v2/journal/settings": [
+    {
+      "body": {
+        "DaysBeforePurge": null
+      }
+    }
+  ],
+  "PUT /v2/license/key": [
+    {
+      "body": {
+        "Key": null
+      }
+    }
+  ],
+  "PUT /v2/namespace": [
+    {
+      "created": true,
+      "body": {
+        "Globals": null,
+        "Routines": null,
+        "TempGlobals": null
+      }
+    }
+  ],
+  "PUT /v2/namespace/global-mapping": [
+    {
+      "created": true,
+      "body": {
+        "Database": null,
+        "LockDatabase": null
+      }
+    }
+  ],
+  "PUT /v2/namespace/package-mapping": [
+    {
+      "created": true,
+      "body": {
+        "Database": null
+      }
+    }
+  ],
+  "PUT /v2/namespace/routine-mapping": [
+    {
+      "created": true,
+      "body": {
+        "Database": null
+      }
+    }
+  ],
+  "PUT /v2/security/audit/enabled": [
+    {
+      "body": {
+        "Enabled": null
+      }
+    }
+  ],
+  "PUT /v2/security/audit/event": [
+    {
+      "body": {
+        "Enabled": null
+      }
+    }
+  ],
+  "PUT /v2/security/resource": [
+    {
+      "body": {
+        "Description": null
+      }
+    },
+    {
+      "created": true,
+      "body": {
+        "Description": null,
+        "PublicPermission": null
+      }
+    }
+  ],
+  "PUT /v2/security/role": [
+    {
+      "body": {
+        "Description": null
+      }
+    },
+    {
+      "created": true,
+      "body": {
+        "Description": null,
+        "EscalationOnly": null,
+        "GrantedRoles": [],
+        "Resources": [
+          {
+            "Name": null,
+            "Permissions": null
+          }
+        ]
+      }
+    }
+  ],
+  "PUT /v2/security/service": [
+    {
+      "body": {
+        "Enabled": null
+      }
+    }
+  ],
+  "PUT /v2/security/ssl-configuration": [
+    {
+      "body": {
+        "Description": null
+      }
+    },
+    {
+      "created": true,
+      "body": {
+        "CAFile": null,
+        "CertificateFile": null,
+        "CipherList": [null],
+        "Description": null,
+        "Enabled": null,
+        "PrivateKeyFile": null,
+        "TLSMaxVersion": null,
+        "TLSMinVersion": null,
+        "Type": null,
+        "VerifyPeer": null
+      }
+    }
+  ],
+  "PUT /v2/security/user": [
+    {
+      "body": {
+        "Comment": null
+      }
+    }
+  ],
+  "PUT /v2/wallet/collection": [
+    {
+      "body": {
+        "EditResource": null,
+        "UseResource": null
+      }
+    },
+    {
+      "created": true,
+      "body": {
+        "EditResource": null,
+        "UseResource": null
+      }
+    }
+  ],
+  "PUT /v2/wallet/secret": [
+    {
+      "body": {
+        "Type": null,
+        "WalletSecretConfig": {
+          "AllowedHosts": [],
+          "RequireTLS": null,
+          "Secret": {
+            "user": null
+          },
+          "Usage": [null]
+        }
+      }
+    },
+    {
+      "created": true,
+      "body": {
+        "Type": null,
+        "WalletSecretConfig": {
+          "AllowedHosts": [],
+          "RequireTLS": null,
+          "Secret": {
+            "user": null
+          },
+          "Usage": [null]
+        }
+      }
+    }
+  ],
+  "PUT /v2/web-app": [
+    {
+      "body": {
+        "Description": null
+      }
+    },
+    {
+      "created": true,
+      "body": {
+        "AutheEnabled": null,
+        "Description": null,
+        "Enabled": null,
+        "IsNameSpaceDefault": null,
+        "JWTAuthEnabled": null,
+        "NameSpace": null
+      }
+    }
+  ]
+}

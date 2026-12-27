@@ -281,8 +281,9 @@ jobs:
           IRIS_URL: http://localhost:52773
           IRIS_USER: _SYSTEM
           PORTAL_URL: http://localhost:52773/aperture/index.html
-      # The mock refuses what this record says IRIS refuses, so the record has to be what IRIS does.
-      - name: The recorded write contract is what this IRIS accepts
+      # The mock refuses what a recorded server refused. Another IRIS version may differ: every difference
+      # is a warning, and only a body the forms send that this IRIS would refuse fails the job.
+      - name: This IRIS takes every body the forms send
         run: node scripts/live/write-contract.mjs --mutate --check
         env:
           IRIS_URL: http://localhost:52773

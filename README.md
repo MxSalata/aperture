@@ -168,10 +168,10 @@ Two files in a folder, with no clone and no build:
 | --- | --- |
 | follow IRIS's console log (the password step says `Aperture image`) | `docker compose logs -f` |
 | restart it (passwords changed in IRIS since are kept) | `docker compose restart` |
-| update to the newest image | `docker compose pull && docker compose up -d` |
+| update to the newest image (a fresh instance: see below) | `docker compose pull && docker compose up -d` |
 | stop and remove it | `docker compose down` |
 
-The instance lives in its container. It keeps its data across restarts, but not when the container is removed or replaced by an update, which starts again from the image and applies `IRIS_PASSWORD` afresh. That makes it a real IRIS to use Aperture on; to manage an IRIS you already run, install the package there with [IPM](https://github.com/MxSalata/aperture#ipm). On a host with more than 20 CPU cores, see the [notes](https://github.com/MxSalata/aperture#notes).
+The instance lives in its container. It keeps its data across restarts, but not when the container is removed or replaced by an update, which starts again from the image and applies `IRIS_PASSWORD` afresh: users, roles, databases, settings and the wording index made in it are gone. To keep them, leave the container and update the package inside it instead: `docker compose exec iris iris session IRIS`, then `zpm "install iris-aperture"`. That makes it a real IRIS to use Aperture on; to manage an IRIS you already run, install the package there with [IPM](https://github.com/MxSalata/aperture#ipm). On a host with more than 20 CPU cores, see the [notes](https://github.com/MxSalata/aperture#notes).
 
 <details>
 <summary>What <code>docker-compose.yml</code> contains</summary>

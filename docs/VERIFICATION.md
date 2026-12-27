@@ -139,11 +139,13 @@ The security write probe, the IPM install into the running container and the log
 On throwaway containers of IRIS Community 2026.2, all in
 [`2026-12-27-iris-community-2026.2/`](verification/2026-12-27-iris-community-2026.2/). What it changed in Aperture:
 
-- **Six forms that no IRIS ever accepted** (create user, new task, routine mapping, truncate, expand into a new
+- **Six forms that IRIS 2026.2 refused** (create user, new task, routine mapping, truncate, expand into a new
   volume, clear counters) sent a body the specification allows or leaves open and the server refuses. The mock took
   them. What the server takes is now recorded for all 154 writes and the mock refuses the rest
   (`src/mocks/write-contract.json`); CI checks the record against the image it publishes.
 - **Create overwrote what had the name.** The forms look first, and send nothing when it is taken.
+- **The same forms on IRIS for Health 2026.3** (Build 212U) passed too, 18 of 18 steps. That
+  version differs from the record in one operation: it takes Clear counters without a body as well.
 - **The wording index survives the rotation of a large log**, checked in CI by
   `scripts/live/rotation-check.mjs`.
 
