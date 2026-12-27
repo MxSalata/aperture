@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { IconPlus } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { api, result, run, useApiMutation } from '@/api/hooks';
+import { createOnly } from '@/api/createOnly';
 import type { WebApplicationList } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { RefreshControl } from '@/components/RefreshControl';
@@ -115,25 +116,31 @@ export default function WebAppsPage() {
   });
   const create = useApiMutation(
     (v: typeof form.values) =>
-      run(
-        api().PUT('/v2/web-app', {
-          params: { query: { name: v.Name } },
-          body: {
-            NameSpace: v.NameSpace,
-            Description: v.Description,
-            DispatchClass: v.DispatchClass || undefined,
-            Path: v.Path || undefined,
-            Resource: v.Resource || undefined,
-            AutheEnabled: flagsToBits(v.flags.map(Number)),
-            JWTAuthEnabled: v.JWTAuthEnabled,
-            Enabled: v.Enabled,
-            IsNameSpaceDefault: v.IsNameSpaceDefault,
-          },
-        }),
-        'PUT',
+      createOnly(
+        `Web application ${v.Name}`,
+        () => result(api().GET('/v2/web-app', { params: { query: { name: v.Name } } })),
+        () =>
+          run(
+            api().PUT('/v2/web-app', {
+              params: { query: { name: v.Name } },
+              body: {
+                NameSpace: v.NameSpace,
+                Description: v.Description,
+                DispatchClass: v.DispatchClass || undefined,
+                Path: v.Path || undefined,
+                Resource: v.Resource || undefined,
+                AutheEnabled: flagsToBits(v.flags.map(Number)),
+                JWTAuthEnabled: v.JWTAuthEnabled,
+                Enabled: v.Enabled,
+                IsNameSpaceDefault: v.IsNameSpaceDefault,
+              },
+            }),
+            'PUT',
+          ),
       ),
     {
       invalidate: [secKeys.webApps],
+      invalidateOnError: true,
       onSuccess: () => {
         close();
         form.reset();

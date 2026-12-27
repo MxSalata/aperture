@@ -1,5 +1,6 @@
 import { api, result } from '@/api/hooks';
 import type { Schemas } from '@/api/types';
+import { ApiError } from '@/lib/errors';
 
 /**
  * %Wallet.Secret names are "Collection.Secret" (the class reference documents the form). The
@@ -28,6 +29,18 @@ export const USAGES = ['HTTP', 'SOAP', 'SQL'];
 
 export const readCollection = (name: string) =>
   result(api().GET('/v2/wallet/collection', { params: { query: { name } } }));
+
+/**
+ * A secret's name and type from the list of its collection, or a 404: the API has no read of one
+ * secret. Names of secrets are case-sensitive on IRIS.
+ */
+export async function readSecret(collection: string, fullName: string) {
+  const list = await result(api().GET('/v2/wallet/secrets', { params: { query: { collection } } }));
+  const found = list.find((s) => s.Name === fullName);
+  if (!found)
+    throw new ApiError({ status: 404, url: '/v2/wallet/secrets', summary: `${fullName} does not exist` });
+  return found;
+}
 
 export function collectionRules(v: string): string | null {
   return /^[A-Za-z][A-Za-z0-9_-]*$/.test(v) ? null : 'Letters, digits, _ and - ; starts with a letter';

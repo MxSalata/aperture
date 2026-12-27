@@ -18,6 +18,7 @@ import { useQuery } from '@tanstack/react-query';
 import { IconArrowLeft, IconChevronDown, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { createOnly } from '@/api/createOnly';
 import { api, result, run, useApiMutation } from '@/api/hooks';
 import { PageHeader } from '@/components/PageHeader';
 import { KeyValueList, objectToItems } from '@/components/KeyValueList';
@@ -54,7 +55,7 @@ const KINDS: {
     label: 'Routine mappings',
     list: '/v2/namespace/routine-mappings',
     one: '/v2/namespace/routine-mapping',
-    hint: 'Map routines (MAC, INT, INC, OBJ) to another database',
+    hint: 'Map routines, of every type (MAC, INT, INC, OBJ), to another database',
   },
 ];
 
@@ -74,32 +75,37 @@ function MappingsTab({
   });
   const [opened, { open, close }] = useDisclosure(false);
   const form = useForm({
-    initialValues: { Name: '', Database: '', LockDatabase: '', Type: 'ALL' },
+    initialValues: { Name: '', Database: '', LockDatabase: '' },
     validate: { Name: (v) => (v ? null : 'Required'), Database: (v) => (v ? null : 'Required') },
   });
   const add = useApiMutation(
     (v: typeof form.values) => {
       const params = { query: { namespace: ns, name: v.Name } };
-      if (kind.kind === 'global')
-        return run(
-          api().PUT('/v2/namespace/global-mapping', {
-            params,
-            body: { Database: v.Database, LockDatabase: v.LockDatabase || v.Database },
-          }),
-          'PUT',
-        );
-      if (kind.kind === 'package')
-        return run(
-          api().PUT('/v2/namespace/package-mapping', { params, body: { Database: v.Database } }),
-          'PUT',
-        );
-      return run(
-        api().PUT('/v2/namespace/routine-mapping', { params, body: { Database: v.Database, Type: v.Type } }),
-        'PUT',
+      const { Database } = v;
+      return createOnly(
+        `The ${kind.kind} mapping ${v.Name}`,
+        () => result(api().GET(kind.one, { params })),
+        () => {
+          switch (kind.kind) {
+            case 'global':
+              return run(
+                api().PUT('/v2/namespace/global-mapping', {
+                  params,
+                  body: { Database, LockDatabase: v.LockDatabase || Database },
+                }),
+                'PUT',
+              );
+            case 'package':
+              return run(api().PUT('/v2/namespace/package-mapping', { params, body: { Database } }), 'PUT');
+            case 'routine':
+              return run(api().PUT('/v2/namespace/routine-mapping', { params, body: { Database } }), 'PUT');
+          }
+        },
       );
     },
     {
       invalidate: [key],
+      invalidateOnError: true,
       onSuccess: () => {
         close();
         form.reset();
@@ -192,13 +198,6 @@ function MappingsTab({
                 searchable
                 clearable
                 {...form.getInputProps('LockDatabase')}
-              />
-            ) : null}
-            {kind.kind === 'routine' ? (
-              <Select
-                label="Routine type"
-                data={['ALL', 'MAC', 'INT', 'INC', 'OBJ']}
-                {...form.getInputProps('Type')}
               />
             ) : null}
             <Group justify="flex-end">

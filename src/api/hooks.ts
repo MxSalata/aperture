@@ -8,7 +8,7 @@ import type { AsyncTask } from './types';
 import { endedTask, keepEndedTask } from './endedTasks';
 
 interface MutationOptions<TVars, TData> {
-  /** Toast shown on success; defaults to the API's `status.summary`. */
+  /** Toast shown on success; defaults to the API's `status.summary`, or to where to follow a queued task. */
   success?: string | ((data: TData, vars: TVars) => string);
   /** Query keys (prefixes) to invalidate after success. */
   invalidate?: QueryKey[];
@@ -20,6 +20,10 @@ interface MutationOptions<TVars, TData> {
   onSuccess?: (data: TData, vars: TVars) => void;
   silent?: boolean;
 }
+
+/** What to say of a write IRIS answers 202 to: it has started, and may still fail. */
+export const QUEUED = 'Task queued - follow it in the Job Center';
+const queued = (data: unknown) => (data as { response?: Response } | undefined)?.response?.status === 202;
 
 /**
  * `useMutation` with the house conventions: success toast from the envelope's
@@ -37,7 +41,7 @@ export function useApiMutation<TVars, TData extends { summary?: string } = { sum
         const msg =
           typeof opts.success === 'function'
             ? opts.success(data, vars)
-            : (opts.success ?? data?.summary ?? 'Done');
+            : (opts.success ?? (queued(data) ? QUEUED : (data?.summary ?? 'Done')));
         notifySuccess(msg);
       }
       for (const key of opts.invalidate ?? []) void qc.invalidateQueries({ queryKey: key });

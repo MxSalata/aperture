@@ -4,6 +4,8 @@ import {
   Grid,
   Group,
   Modal,
+  MultiSelect,
+  NumberInput,
   Paper,
   Select,
   Stack,
@@ -30,6 +32,7 @@ import { StatusBadge, BoolBadge } from '@/components/StatusBadge';
 import { Timestamp } from '@/components/Timestamp';
 import { createLimiter } from '@/lib/limiter';
 import { useSession } from '@/stores/session';
+import { NEW_TASK, newTaskBody, PERIODS, tomorrow, WEEKDAYS, WEEKS, type NewTask } from './newTask';
 
 /**
  * A task of the list with its real state. GET /v2/tasks answers Suspended false for every task,
@@ -133,20 +136,16 @@ export default function TasksPage() {
   const suspendMgr = useApiMutation(() => mgr('suspend'), { invalidate: [taskKeys.manager] });
   const resumeMgr = useApiMutation(() => mgr('resume'), { invalidate: [taskKeys.manager] });
   const [opened, { open, close }] = useDisclosure(false);
-  const form = useForm({
-    initialValues: {
-      Name: '',
-      Description: '',
-      TaskClass: '',
-      NameSpace: 'USER',
-      RunAsUser: '',
-      TimePeriod: 'Daily',
-      DailyStartTime: '02:00:00',
-      Settings: '{}',
-    },
+  const form = useForm<NewTask>({
+    initialValues: NEW_TASK,
     validate: {
       Name: (v) => (v.trim() ? null : 'Required'),
       TaskClass: (v) => (/^[%A-Za-z][\w.]*$/.test(v) ? null : 'Class name such as %SYS.Task.PurgeAudit'),
+      days: (v, values) => (values.TimePeriod !== 'Weekly' || v.length ? null : 'At least one day'),
+      date: (v, values) =>
+        values.TimePeriod !== 'Monthly' || (Number(v) >= 1 && Number(v) <= 31) ? null : 'From 1 to 31',
+      StartDate: (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? null : 'As YYYY-MM-DD'),
+      DailyStartTime: (v) => (/^\d\d:\d\d(:\d\d)?$/.test(v) ? null : 'As HH:MM:SS'),
       Settings: (v) => {
         try {
           JSON.parse(v || '{}');
@@ -157,32 +156,17 @@ export default function TasksPage() {
       },
     },
   });
-  const create = useApiMutation(
-    (v: typeof form.values) =>
-      run(
-        api().POST('/v2/task', {
-          body: {
-            Name: v.Name,
-            Description: v.Description,
-            TaskClass: v.TaskClass,
-            NameSpace: v.NameSpace,
-            RunAsUser: v.RunAsUser || undefined,
-            TimePeriod: v.TimePeriod as
-              'Daily' | 'Weekly' | 'Monthly' | 'Monthly Special' | 'Run After' | 'On Demand',
-            DailyStartTime: v.DailyStartTime,
-            DailyFrequency: 'Once',
-            Settings: JSON.parse(v.Settings || '{}'),
-          },
-        }),
-      ),
-    {
-      invalidate: [taskKeys.list, taskKeys.upcoming],
-      onSuccess: () => {
-        close();
-        form.reset();
-      },
+  const openNew = () => {
+    if (!form.values.StartDate) form.setFieldValue('StartDate', tomorrow());
+    open();
+  };
+  const create = useApiMutation((v: NewTask) => run(api().POST('/v2/task', { body: newTaskBody(v) })), {
+    invalidate: [taskKeys.list, taskKeys.upcoming],
+    onSuccess: () => {
+      close();
+      form.reset();
     },
-  );
+  });
   const status = manager.data?.Status;
 
   return (
@@ -201,7 +185,7 @@ export default function TasksPage() {
               }}
               loading={list.isFetching}
             />
-            <Button size="xs" leftSection={<IconPlus size={14} />} onClick={open}>
+            <Button size="xs" leftSection={<IconPlus size={14} />} onClick={openNew}>
               New task
             </Button>
           </>
@@ -333,14 +317,44 @@ export default function TasksPage() {
                 searchable
                 {...form.getInputProps('NameSpace')}
               />
-              <TextInput label="Run as user" placeholder="_SYSTEM" {...form.getInputProps('RunAsUser')} />
+              <TextInput
+                label="Run as user"
+                placeholder="the signed-in user"
+                {...form.getInputProps('RunAsUser')}
+              />
             </Group>
-            <Group grow>
+            <Group grow align="flex-start">
               <Select
                 label="Period"
-                data={['Daily', 'Weekly', 'Monthly', 'Monthly Special', 'On Demand', 'Run After']}
+                data={PERIODS}
+                allowDeselect={false}
                 {...form.getInputProps('TimePeriod')}
               />
+              {form.values.TimePeriod === 'Weekly' ? (
+                <MultiSelect label="Days" data={WEEKDAYS} {...form.getInputProps('days')} />
+              ) : null}
+              {form.values.TimePeriod === 'Monthly' ? (
+                <NumberInput
+                  label="Day of the month (31 = the last)"
+                  min={1}
+                  max={31}
+                  {...form.getInputProps('date')}
+                />
+              ) : null}
+              {form.values.TimePeriod === 'Monthly Special' ? (
+                <>
+                  <Select label="Week" data={WEEKS} allowDeselect={false} {...form.getInputProps('week')} />
+                  <Select
+                    label="Weekday"
+                    data={WEEKDAYS}
+                    allowDeselect={false}
+                    {...form.getInputProps('weekday')}
+                  />
+                </>
+              ) : null}
+            </Group>
+            <Group grow align="flex-start">
+              <TextInput label="From (YYYY-MM-DD)" {...form.getInputProps('StartDate')} />
               <TextInput label="Start time (HH:MM:SS)" {...form.getInputProps('DailyStartTime')} />
             </Group>
             <Textarea

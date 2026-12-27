@@ -16,9 +16,10 @@ import {
 import { useForm } from '@mantine/form';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { api, run, useApiMutation } from '@/api/hooks';
+import { createOnly } from '@/api/createOnly';
 import type { Schemas } from '@/api/types';
 import { secKeys } from './keys';
-import { fullSecretName, SECRET_TYPES, USAGES, type SecretType } from './wallet';
+import { fullSecretName, readSecret, SECRET_TYPES, USAGES, type SecretType } from './wallet';
 
 /** Where a secret goes: its collection, and the secret it replaces (none: a new one). */
 export interface SecretTarget {
@@ -78,18 +79,27 @@ export function WalletSecretDialog({
               AllowedHosts: v.AllowedHosts,
             }
           : (JSON.parse(v.configJson) as Record<string, unknown>);
-      return run(
-        api().PUT('/v2/wallet/secret', {
-          params: { query: { name: fullSecretName(v.collection, v.name) } },
-          body: { Type: v.Type, WalletSecretConfig: config as Schemas['WalletSecret']['WalletSecretConfig'] },
-        }),
-        'PUT',
-      );
+      const name = fullSecretName(v.collection, v.name);
+      const write = () =>
+        run(
+          api().PUT('/v2/wallet/secret', {
+            params: { query: { name: name } },
+            body: {
+              Type: v.Type,
+              WalletSecretConfig: config as Schemas['WalletSecret']['WalletSecretConfig'],
+            },
+          }),
+          'PUT',
+        );
+      return target?.replace
+        ? write()
+        : createOnly(`Wallet secret ${name}`, () => readSecret(v.collection, name), write);
     },
     {
       success: (_d, v) =>
         `Wallet secret ${fullSecretName(v.collection, v.name)} ${target?.replace ? 'replaced' : 'created'}`,
       invalidate: [secKeys.walletCollections, ['security', 'wallet', 'secrets']],
+      invalidateOnError: true,
       onSuccess: onClose,
     },
   );

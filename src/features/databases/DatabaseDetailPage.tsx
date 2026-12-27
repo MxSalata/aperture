@@ -130,27 +130,39 @@ export default function DatabaseDetailPage() {
   const invalidate = [dbKeys.local, dbKeys.config, dbKeys.localOne(dir), dbKeys.configOne(name)];
   const q = { params: { query: { dir } } } as const;
 
-  // mount and truncate declare optional bodies; IRIS answers 415 without one (quirk optional-body-415).
+  // mount declares an optional body; IRIS answers 415 without one (quirk optional-body-415).
   const mount = useApiMutation(() => run(api().POST('/v2/database-dir/mount', { ...q, body: {} })), {
     invalidate,
   });
   const dismount = useApiMutation(() => run(api().POST('/v2/database-dir/dismount', q)), { invalidate });
-  const truncate = useApiMutation(() => run(api().POST('/v2/database-dir/truncate', { ...q, body: {} })), {
-    invalidate,
-  });
   const startJob = useApiMutation(
     (
       job:
         | 'compact'
         | 'defragment'
         | 'integrity-check'
-        | 'expand-volume'
+        | 'truncate'
+        | { volume: number }
         | { size: number }
         | { target: number },
     ) => {
       const headers = (label: string) => jobHeaders(label, name || dir);
       if (typeof job === 'object' && 'size' in job)
-        return run(api().POST('/v2/database-dir/modify-size', { ...q, body: { Size: job.size } }));
+        return run(
+          api().POST('/v2/database-dir/modify-size', {
+            ...q,
+            body: { Size: job.size },
+            headers: headers('Expand database'),
+          }),
+        );
+      if (typeof job === 'object' && 'volume' in job)
+        return run(
+          api().POST('/v2/database-dir/expand-volume', {
+            ...q,
+            body: { InitialSize: job.volume },
+            headers: headers('New volume'),
+          }),
+        );
       if (typeof job === 'object' && 'target' in job)
         return run(
           api().POST('/v2/database-dir/compact', {
@@ -170,8 +182,15 @@ export default function DatabaseDetailPage() {
             headers: headers('Integrity check'),
           }),
         );
-      if (job === 'expand-volume')
-        return run(api().POST('/v2/database-dir/expand-volume', { ...q, body: {} }));
+      if (job === 'truncate')
+        // The size to leave, in MB, is required: 0 returns all the free space at the end.
+        return run(
+          api().POST('/v2/database-dir/truncate', {
+            ...q,
+            body: { TargetSize: 0 },
+            headers: headers('Truncate database'),
+          }),
+        );
       return run(
         api().POST('/v2/database-dir/compact', {
           ...q,
@@ -188,6 +207,7 @@ export default function DatabaseDetailPage() {
         if (data.response.status === 202) openDrawer(true);
         closeCompact();
         closeSize();
+        closeVolume();
       },
     },
   );
@@ -220,6 +240,7 @@ export default function DatabaseDetailPage() {
 
   const [compactOpen, { open: openCompact, close: closeCompact }] = useDisclosure(false);
   const [sizeOpen, { open: openSize, close: closeSize }] = useDisclosure(false);
+  const [volumeOpen, { open: openVolume, close: closeVolume }] = useDisclosure(false);
   const [editOpen, { open: openEdit, close: closeEdit }] = useDisclosure(false);
   const [configOpen, { open: openConfig, close: closeConfig }] = useDisclosure(false);
 
@@ -317,7 +338,7 @@ export default function DatabaseDetailPage() {
                       message: 'Return the free space at the end of the file to the operating system?',
                       confirmLabel: 'Truncate',
                       color: 'orange',
-                      onConfirm: () => truncate.mutateAsync(),
+                      onConfirm: () => startJob.mutateAsync('truncate'),
                     })
                   }
                 >
@@ -325,7 +346,7 @@ export default function DatabaseDetailPage() {
                 </Menu.Item>
                 <Menu.Label>Manage (%Admin_Manage)</Menu.Label>
                 <Menu.Item onClick={openSize}>Expand size…</Menu.Item>
-                <Menu.Item onClick={() => startJob.mutate('expand-volume')}>Expand into new volume</Menu.Item>
+                <Menu.Item onClick={openVolume}>Expand into new volume…</Menu.Item>
                 <Menu.Item onClick={openEdit}>Edit database settings…</Menu.Item>
                 <Menu.Item onClick={openConfig} disabled={!name}>
                   Edit configuration entry…
@@ -543,6 +564,17 @@ export default function DatabaseDetailPage() {
         min={1}
         loading={startJob.isPending}
         onSubmit={(v) => startJob.mutate({ size: v })}
+      />
+      <NumberModal
+        opened={volumeOpen}
+        onClose={closeVolume}
+        title="Expand into a new volume"
+        label="Size of the new volume (MB)"
+        description={`A new file of the database, in ${local.data?.NewVolumeDirectory || dir}.${local.data?.NewVolumeThreshold ? ` At most ${formatMB(local.data.NewVolumeThreshold)}, the threshold in its settings.` : ''}`}
+        initial={1}
+        min={1}
+        loading={startJob.isPending}
+        onSubmit={(v) => startJob.mutate({ volume: v })}
       />
 
       <Modal opened={editOpen} onClose={closeEdit} title="Edit database settings" centered>

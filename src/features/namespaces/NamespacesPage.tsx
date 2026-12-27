@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { IconPlus } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { api, result, run, useApiMutation } from '@/api/hooks';
+import { createOnly } from '@/api/createOnly';
 import type { NamespaceList } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { RefreshControl } from '@/components/RefreshControl';
@@ -39,15 +40,21 @@ export default function NamespacesPage() {
   });
   const create = useApiMutation(
     (v: typeof form.values) =>
-      run(
-        api().PUT('/v2/namespace', {
-          params: { query: { name: v.Name.toUpperCase() } },
-          body: { Globals: v.Globals, Routines: v.Routines || v.Globals, TempGlobals: v.TempGlobals },
-        }),
-        'PUT',
+      createOnly(
+        `Namespace ${v.Name.toUpperCase()}`,
+        () => result(api().GET('/v2/namespace', { params: { query: { name: v.Name.toUpperCase() } } })),
+        () =>
+          run(
+            api().PUT('/v2/namespace', {
+              params: { query: { name: v.Name.toUpperCase() } },
+              body: { Globals: v.Globals, Routines: v.Routines || v.Globals, TempGlobals: v.TempGlobals },
+            }),
+            'PUT',
+          ),
       ),
     {
       invalidate: [nsKeys.list],
+      invalidateOnError: true,
       onSuccess: () => {
         close();
         form.reset();

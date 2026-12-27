@@ -47,7 +47,13 @@ function EventsTab() {
   });
   const clear = useApiMutation(
     (id: string) =>
-      run(api().POST('/v2/security/audit/event/clear-count', { params: { query: splitEvent(id) } })),
+      run(
+        // IRIS wants a JSON body here, whatever is in it, and the spec declares none (quirk clear-count-body).
+        api().POST('/v2/security/audit/event/clear-count', {
+          params: { query: splitEvent(id) },
+          body: {} as never,
+        }),
+      ),
     { invalidate: [secKeys.auditEvents] },
   );
   const del = useApiMutation(

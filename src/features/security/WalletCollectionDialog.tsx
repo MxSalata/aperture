@@ -1,6 +1,7 @@
 import { Button, Group, Modal, Stack, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { api, run, useApiMutation } from '@/api/hooks';
+import { createOnly } from '@/api/createOnly';
 import { reviewChanges } from '@/components/ReviewChanges';
 import { secKeys } from './keys';
 import { collectionRules, readCollection, resourceRules } from './wallet';
@@ -36,20 +37,26 @@ export function WalletCollectionDialog({
     validate: { Name: collectionRules, UseResource: resourceRules, EditResource: resourceRules },
   });
   const save = useApiMutation(
-    (v: { Name: string; UseResource?: string; EditResource?: string }) =>
-      run(
-        api().PUT('/v2/wallet/collection', {
-          params: { query: { name: v.Name } },
-          body: {
-            ...(v.UseResource !== undefined ? { UseResource: v.UseResource.trim() } : {}),
-            ...(v.EditResource !== undefined ? { EditResource: v.EditResource.trim() } : {}),
-          },
-        }),
-        'PUT',
-      ),
+    (v: { Name: string; UseResource?: string; EditResource?: string }) => {
+      const write = () =>
+        run(
+          api().PUT('/v2/wallet/collection', {
+            params: { query: { name: v.Name } },
+            body: {
+              ...(v.UseResource !== undefined ? { UseResource: v.UseResource.trim() } : {}),
+              ...(v.EditResource !== undefined ? { EditResource: v.EditResource.trim() } : {}),
+            },
+          }),
+          'PUT',
+        );
+      return editing
+        ? write()
+        : createOnly(`Wallet collection ${v.Name}`, () => readCollection(v.Name), write);
+    },
     {
       success: (_d, v) => `Wallet collection ${v.Name} ${editing ? 'saved' : 'created'}`,
       invalidate: [secKeys.walletCollections],
+      invalidateOnError: true,
       onSuccess: onClose,
     },
   );

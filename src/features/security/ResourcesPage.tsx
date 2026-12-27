@@ -42,9 +42,11 @@ export default function ResourcesPage() {
   });
   // Read back after every write: IRIS can answer 200 and keep nothing (resourceWrite.ts).
   const save = useApiMutation(
-    ({ name, body }: { name: string; body: ResourceBody }) => putResource(name, body),
+    ({ name, body, create }: { name: string; body: ResourceBody; create?: boolean }) =>
+      putResource(name, body, create),
     {
       invalidate: [secKeys.resources],
+      invalidateOnError: true,
       onSuccess: () => {
         close();
         form.reset();
@@ -181,7 +183,7 @@ export default function ResourcesPage() {
                   }),
               });
             else if (!v.PublicPermission) form.setFieldError('PublicPermission', NONE_REFUSED);
-            else save.mutate({ name: v.Name, body });
+            else save.mutate({ name: v.Name, body, create: true });
           })}
         >
           <Stack gap="sm">

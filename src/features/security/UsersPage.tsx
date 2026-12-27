@@ -84,7 +84,6 @@ export default function UsersPage() {
               Comment: v.Comment,
               Enabled: v.Enabled,
               ChangePassword: v.ChangePassword,
-              Name: v.Name,
             },
           },
         }),

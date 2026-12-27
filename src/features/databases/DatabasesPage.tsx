@@ -18,10 +18,10 @@ import { useDisclosure } from '@mantine/hooks';
 import { useForm } from '@mantine/form';
 import { IconPlus } from '@tabler/icons-react';
 import { useMemo } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { describeError } from '@/lib/errors';
 import { useNavigate } from 'react-router';
-import { api, run } from '@/api/hooks';
+import { AlreadyExistsError, exists } from '@/api/createOnly';
+import { api, result, run } from '@/api/hooks';
 import { useApiMutation } from '@/api/hooks';
 import { PageHeader } from '@/components/PageHeader';
 import { RefreshControl } from '@/components/RefreshControl';
@@ -254,7 +254,6 @@ function CreateDatabaseModal({
   onClose: () => void;
   rows: DatabaseRow[];
 }) {
-  const queryClient = useQueryClient();
   const userDir = rows.find((r) => r.Name === 'USER')?.Directory;
   const suggest = (name: string) =>
     suggestDirectory(
@@ -281,6 +280,11 @@ function CreateDatabaseModal({
   });
   const create = useApiMutation(
     async (v: typeof form.values) => {
+      // Before the file is made: PUT /v2/database would point an existing entry at the new directory.
+      // An existing database file needs no check, POST /v2/database-dir refuses it.
+      const entry = () => result(api().GET('/v2/database', { params: { query: { name: v.Name } } }));
+      if (v.createConfig && (await exists(entry)))
+        throw new AlreadyExistsError(`Database ${v.Name.toUpperCase()}`);
       const local = await run(
         api().POST('/v2/database-dir', {
           body: {
@@ -296,7 +300,7 @@ function CreateDatabaseModal({
       if (v.createConfig) {
         // Two calls, no transaction: if the second fails, say that the file exists and what is missing.
         try {
-          await run(
+          const registered = await run(
             api().PUT('/v2/database', {
               params: { query: { name: v.Name } },
               body: {
@@ -308,8 +312,10 @@ function CreateDatabaseModal({
             }),
             'PUT',
           );
+          if (registered.response.status === 200)
+            throw new AlreadyExistsError(`The entry ${v.Name.toUpperCase()}`, true);
         } catch (e) {
-          void queryClient.invalidateQueries({ queryKey: dbKeys.local });
+          if (e instanceof AlreadyExistsError) throw e;
           throw new Error(
             `The database file was created in ${v.Directory}, but registering it as ${v.Name.toUpperCase()} failed: ${describeError(e)}. It is listed as "no config entry".`,
           );
@@ -322,6 +328,7 @@ function CreateDatabaseModal({
     },
     {
       invalidate: [dbKeys.config, dbKeys.local],
+      invalidateOnError: true,
       onSuccess: () => {
         onClose();
         form.reset();

@@ -43,7 +43,6 @@ export default function ServicesPage() {
     initialValues: { Description: '', Enabled: true, flags: [] as string[], ClientSystems: [] as string[] },
   });
   const toBody = (v: typeof form.values) => ({
-    Description: v.Description,
     Enabled: v.Enabled,
     AutheEnabled: applyFlags(before?.AutheEnabled as number | undefined, v.flags.map(Number)),
     ClientSystems: v.ClientSystems,
@@ -171,7 +170,12 @@ export default function ServicesPage() {
           )}
         >
           <Stack gap="sm">
-            <TextInput label="Description" {...form.getInputProps('Description')} />
+            <TextInput
+              label="Description"
+              description="Fixed by IRIS, which answers 200 to a change of it and keeps the old one."
+              readOnly
+              {...form.getInputProps('Description')}
+            />
             <Checkbox label="Enabled" {...form.getInputProps('Enabled', { type: 'checkbox' })} />
             <Checkbox.Group
               label="Allowed authentication methods (AutheEnabled bits)"

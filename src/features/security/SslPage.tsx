@@ -17,6 +17,7 @@ import { useQuery } from '@tanstack/react-query';
 import { IconPencil, IconPlugConnected, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { api, result, run, useApiMutation } from '@/api/hooks';
+import { createOnly } from '@/api/createOnly';
 import { putBody, sendsOnlyChanges } from '@/api/partialPut';
 import type { SSLConfigurationList } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
@@ -105,10 +106,22 @@ export default function SslPage() {
       : { CipherList: splitCiphers(v.CipherList) }),
   });
   const save = useApiMutation(
-    ({ name, body }: { name: string; body: Partial<ReturnType<typeof toBody>> }) =>
-      run(api().PUT('/v2/security/ssl-configuration', { params: { query: { name } }, body }), 'PUT'),
+    ({
+      name,
+      body,
+      create,
+    }: {
+      name: string;
+      body: Partial<ReturnType<typeof toBody>>;
+      create?: boolean;
+    }) => {
+      const write = () =>
+        run(api().PUT('/v2/security/ssl-configuration', { params: { query: { name } }, body }), 'PUT');
+      return create ? createOnly(`TLS configuration ${name}`, () => readConfig(name), write) : write();
+    },
     {
       invalidate: [secKeys.ssl],
+      invalidateOnError: true,
       onSuccess: () => {
         close();
         form.reset();
@@ -306,7 +319,7 @@ export default function SslPage() {
                       ),
                     }),
                 })
-              : save.mutate({ name: v.Name, body: toBody(v) }),
+              : save.mutate({ name: v.Name.trim(), body: toBody(v), create: true }),
           )}
         >
           <Stack gap="sm">

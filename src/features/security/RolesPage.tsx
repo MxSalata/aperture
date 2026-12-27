@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { IconPlus } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { api, result, run, useApiMutation } from '@/api/hooks';
+import { createOnly } from '@/api/createOnly';
 import type { Role, RoleList } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { RefreshControl } from '@/components/RefreshControl';
@@ -50,20 +51,26 @@ export default function RolesPage() {
   });
   const create = useApiMutation(
     (v: typeof form.values) =>
-      run(
-        api().PUT('/v2/security/role', {
-          params: { query: { name: v.Name } },
-          body: {
-            Description: v.Description,
-            Resources: tagsToResources(v.Resources),
-            GrantedRoles: v.GrantedRoles,
-            EscalationOnly: v.EscalationOnly,
-          } satisfies Role,
-        }),
-        'PUT',
+      createOnly(
+        `Role ${v.Name}`,
+        () => result(api().GET('/v2/security/role', { params: { query: { name: v.Name } } })),
+        () =>
+          run(
+            api().PUT('/v2/security/role', {
+              params: { query: { name: v.Name } },
+              body: {
+                Description: v.Description,
+                Resources: tagsToResources(v.Resources),
+                GrantedRoles: v.GrantedRoles,
+                EscalationOnly: v.EscalationOnly,
+              } satisfies Role,
+            }),
+            'PUT',
+          ),
       ),
     {
       invalidate: [secKeys.roles],
+      invalidateOnError: true,
       onSuccess: () => {
         close();
         form.reset();

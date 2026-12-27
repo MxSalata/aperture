@@ -1,4 +1,5 @@
 import { api, result, run } from '@/api/hooks';
+import { createOnly } from '@/api/createOnly';
 import { queryClient } from '@/query';
 import { secKeys } from './keys';
 
@@ -32,15 +33,15 @@ export function unkeptFields(sent: ResourceBody, stored: Record<string, unknown>
 }
 
 /**
- * PUT /v2/security/resource, then the resource read back. IRIS can answer 200 and keep nothing (a
+ * PUT /v2/security/resource (`create`: only when no resource has the name), then the resource read back. IRIS can answer 200 and keep nothing (a
  * description of 300 characters, reported by OcuPilot on IRIS for Health 2026.2), so a write is done
  * only when the resource holds what was sent; otherwise the error names what IRIS did not keep.
  */
-export async function putResource(name: string, body: ResourceBody) {
-  const answer = await run(api().PUT('/v2/security/resource', { params: { query: { name } }, body }), 'PUT');
-  const stored = (await result(
-    api().GET('/v2/security/resource', { params: { query: { name } } }),
-  )) as Record<string, unknown>;
+export async function putResource(name: string, body: ResourceBody, create = false) {
+  const write = () => run(api().PUT('/v2/security/resource', { params: { query: { name } }, body }), 'PUT');
+  const read = () => result(api().GET('/v2/security/resource', { params: { query: { name } } }));
+  const answer = create ? await createOnly(`Resource ${name}`, read, write) : await write();
+  const stored = (await read()) as Record<string, unknown>;
   const unkept = unkeptFields(body, stored);
   if (unkept.length) {
     void queryClient.invalidateQueries({ queryKey: secKeys.resources });
