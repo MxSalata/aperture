@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.7.4 - Forms IRIS refused, and logs that rotate (27 December 2026)
+
+**Forms that IRIS 2026.2 refused**
+
+- **Create user, New task, routine mapping, Truncate, Expand into new volume and Clear counters** were refused by
+  IRIS 2026.2 (400 or 415), while the demo took them; 2026.3 refuses all but the last. They now send what IRIS takes. The task form asks for the days of a
+  weekly or monthly task and for a first run in the future, as IRIS requires, and the routine mapping form no longer
+  asks for a type, which the API does not take. Expand asks for the new volume's size.
+- **The demo and the tests refuse what IRIS refuses.** Which fields the body of each write may and must hold is now a record
+  of a real server, 154 operations (`src/mocks/write-contract.json`), checked against the image in CI. Every POST
+  and PUT the screens send, the API Explorer's aside, is clicked once in a browser, in the same steps on the demo and on a
+  real IRIS.
+- **Clear counters asks first**: it cannot be undone.
+- A service's description is shown and no longer offered for editing: IRIS answers 200 to a change and keeps the old one.
+- **API Explorer:** the SMTP password, the OAuth client's server definition, a web application's `Type`, Clear counters and
+  the superserver go out in the form IRIS takes where the specification says otherwise, each with its note.
+
+**Create no longer overwrites**
+
+- Creating a role, namespace, web application, resource, TLS configuration, wallet collection, secret, mapping or database under a
+  name that is taken changed the existing one without a word. The form now looks the name up first, says that it
+  exists and sends nothing. The API has no request that only creates, so one case remains: when two people create the
+  same name in the same instant, IRIS either refuses the later one, which is then told that the name exists, or lets it
+  change the other's, and the form says that this may have happened.
+
+**Similar entries and rotating logs**
+
+- **The rotation of a large `messages.log` broke Similar entries for good.** Deleting the old file's entries from the vector
+  index took longer than the web server waits, wrote gigabytes of journal and rolled back, at every try. A rotation now
+  deletes nothing: the entries follow the file to its new name. A server that is stuck recovers at the next use.
+- **Entries of a log file that is gone** are no longer listed, nor do they crowd out the ones that are still there. Once they are a tenth of the index, it is emptied and built again
+  from the files, in the usual short calls, which go on where they were after a restart.
+- When the index cannot be brought up to date, Similar entries answers from what it holds and says so.
+
+**Smaller**
+
+- The page's title is no longer garbled for a moment while IRIS serves the page.
+- `GET /api/aperture/logs/read` answers 400 to a `before` that is not a whole number, where `1e400` gave a server
+  error. An empty `before=`, `bytes=` or `limit=` is refused too; leave the parameter out for its default.
+- The README says that `IRIS_PASSWORD` leaves `CSPSystem`, the account of the container's Web Gateway, as it is. The demo's host
+  and the nginx version are named as they are now.
+- Aperture's new mark, and a notice in the online demo with the way back to mxsalata.com (both on `main` since
+  November).
+
+**Going back to 1.7.3**
+
+- The wording index of 1.7.4 names its files in a way 1.7.3 does not know. Empty it first, in the namespace of the
+  package: `Do ##class(Aperture.LogIndex).Drop()`. Then uninstall the package (IPM installs no older version over a newer
+  one) and install 1.7.3, which builds the index again.
+
 ## 1.7.3 - Dependency updates (20 October 2026)
 
 - Bump the minor-and-patch group across 1 directory with 10 updates: @tabler/icons-react 3.48.0 to 3.49.0, @tanstack/react-query 5.103.2 to 5.104.3, react 19.3.0 to 19.3.1, react-dom 19.3.0 to 19.3.1, @axe-core/playwright 4.13.0 to 4.14.0, @playwright/test 1.63.0 to 1.64.1, @testing-library/user-event 14.6.7 to 14.6.8, postcss 8.5.28 to 8.5.30, prettier 3.9.9 to 3.9.10, vitest 5.0.2 to 5.0.5.
