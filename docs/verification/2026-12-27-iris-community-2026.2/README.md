@@ -4,7 +4,7 @@ Run for release 1.7.4 on throwaway containers of `intersystems/iris-community:20
 
 | What | Result |
 | --- | --- |
-| [`write-forms.json`](write-forms.json), by `e2e/live/write-forms.spec.ts` | every form and button that sends a POST or PUT clicked once in Chromium: 18 of 18 steps passed. The file lists the writes IRIS accepted. |
+| [`write-forms.json`](write-forms.json), by `e2e/live/write-forms.spec.ts` | every form and button that sends a POST or PUT clicked once in Chromium, except the activation of a licence key, which only the demo gets: 18 of 18 steps passed. The file lists the writes IRIS accepted. |
 | `scripts/live/write-contract.mjs --mutate --check` | the recorded contract of 154 writes holds on the image built from this release |
 | `scripts/live/rotation-check.mjs`, 12,000 entries | see below |
 | the same steps, record check and rotation on IRIS for Health 2026.3 (Build 212U) | 18 of 18; one operation differs from the record (Clear counters needs no body there), and every body the forms send is taken; the rotation check passed |

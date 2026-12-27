@@ -11,7 +11,7 @@
 - **The demo and the tests refuse what IRIS refuses.** Which fields the body of each write may and must hold is now a record
   of a real server, 154 operations (`src/mocks/write-contract.json`), checked against the image in CI. Every POST
   and PUT the screens send, the API Explorer's aside, is clicked once in a browser, in the same steps on the demo and on a
-  real IRIS.
+  real IRIS, except the activation of a licence key, which only the demo gets.
 - **Clear counters asks first**: it cannot be undone.
 - A service's description is shown and no longer offered for editing: IRIS answers 200 to a change and keeps the old one.
 - **API Explorer:** the SMTP password, the OAuth client's server definition, a web application's `Type`, Clear counters and
@@ -48,7 +48,8 @@
 
 - The wording index of 1.7.4 names its files in a way 1.7.3 does not know. Empty it first, in the namespace of the
   package: `Do ##class(Aperture.LogIndex).Drop()`. Then uninstall the package (IPM installs no older version over a newer
-  one) and install 1.7.3, which builds the index again.
+  one) and install 1.7.3, which builds the index again. In a container, run `zpm "repo -reset-defaults"` before the install:
+  the image's package manager starts without a registry.
 
 ## 1.7.3 - Dependency updates (20 October 2026)
 
