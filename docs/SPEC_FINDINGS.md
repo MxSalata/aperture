@@ -31,8 +31,9 @@ Things noticed while implementing the whole specification against real instances
 
 ## How the portal handles them
 
-[`src/lib/quirks.ts`](../src/lib/quirks.ts) holds the adapters that belong to one operation: 19 entries.
-Fifteen cover fourteen of the findings above (finding 6 has two), and four cover behaviours outside them:
+[`src/lib/quirks.ts`](../src/lib/quirks.ts) holds the adapters that belong to one operation: 22 entries.
+Fifteen cover fourteen of the findings above (finding 6 has two), three cover the bodies below, and four
+cover behaviours outside both:
 a resource write IRIS answers 200 to without keeping it (read back and reported), an operation whose body
 is optional answers 415 when the request has none, the task list reports every task as active (the Tasks
 screen reads each task's state from `/v2/task/info`), and a resumed process reports HANG until it runs
@@ -59,6 +60,29 @@ and in [OcuPilot's own list](https://github.com/jbrandtmse/OcuPilot/blob/main/do
   description answers 200 and leaves the resource unchanged (`Security.Resources` holds 256 characters).
   Aperture's form takes 256 at most, and every resource write is read back: when IRIS did not keep a
   field, the portal says which (quirk `resource-put-not-kept`).
+
+## Bodies of the writes, all recorded
+
+On 27 December 2026 the body of every write was probed on IRIS 2026.2 (Build 221U): which operations read
+one, which fields they know and which they require. [`src/mocks/write-contract.json`](../src/mocks/write-contract.json)
+holds the answers for 154 operations, and `scripts/live/write-contract.mjs --mutate --check` compares them with a
+server. Against the specification, beyond the client's `ServerDefinition` of finding 6:
+
+- **`POST /v2/security/web-auth/smtp-password`** takes `SMTPPassword`; the spec writes `SMPTPPassword`,
+  which is refused (quirk `smtp-password-name`).
+- **`PUT /v2/web-app`** refuses `Type`, which the spec lists (quirk `web-app-type-refused`).
+- **`POST /v2/security/audit/event/clear-count` and `PUT /v2/security/superserver`** need a JSON body (415
+  without one), and the spec declares none (quirk `clear-count-body`).
+
+And what the spec leaves unsaid, where a form can go wrong:
+
+- **An unknown field refuses the whole write** (400, `ERROR #40307`), even one the read of the same object
+  returns: `Name` in the body of `POST /v2/security/user`, `Type` in that of a routine mapping.
+- **`POST /v2/task` requires every field of a task but `Settings`** (400, `ERROR #40301` for each one
+  missing), and a first run in the future (`ERROR #7432`, with a 500).
+- **No PUT creates only.** It answers 201 for a new object and 200 for one it modified, and nothing in the
+  request can ask for the first alone. A client that offers "Create" has to look first.
+- **`PUT /v2/security/service` answers 200 to a new `Description`** and keeps the old one.
 
 ## Smaller differences
 

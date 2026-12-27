@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { documentedPath, quirksFor, servedPath } from '../quirks';
+import { applyQuirks, documentedPath, quirksFor, servedPath, takesBody } from '../quirks';
+import spec from '@/api/spec-index.json';
+import { writeOperations } from '@/mocks/writeContract';
 import { resetDb } from '@/mocks/db';
 import { resetClients } from '@/api/client';
 import { useSession } from '@/stores/session';
@@ -33,5 +35,27 @@ describe('an operation IRIS serves somewhere else than the spec says', () => {
       });
     expect((await post(REVOKE.path)).status).toBe(404);
     expect((await post(SERVED)).ok).toBe(true);
+  });
+});
+
+describe('bodies the spec describes otherwise than IRIS takes them', () => {
+  it('sends a body wherever IRIS wants one, and nowhere else', () => {
+    const wrong = spec.operations
+      .filter((op) => op.method !== 'GET')
+      .filter((op) => {
+        const rule = writeOperations[`${op.method} ${servedPath(op)}`];
+        return rule && takesBody(op) !== rule.body;
+      })
+      .map((op) => op.id);
+    expect(wrong).toEqual([]);
+  });
+
+  it('renames a field to the name IRIS knows and leaves the others alone', () => {
+    const op = { method: 'PUT', path: '/v2/security/oauth2/client/server-definition' };
+    const target = spec.operations.find((o) =>
+      quirksFor(o).some((q) => q.id === 'oauth-client-server-definition'),
+    );
+    const sent = applyQuirks(target ?? op, { OAuth2ServerDefinition: 3, Description: 'x' });
+    expect(sent).toEqual({ ServerDefinition: 3, Description: 'x' });
   });
 });

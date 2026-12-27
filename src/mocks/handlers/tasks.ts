@@ -1,16 +1,5 @@
 import { mockDb, type TaskRec } from '../db';
-import {
-  ok,
-  created,
-  notFound,
-  badRequest,
-  requireParam,
-  jsonBody,
-  filterRows,
-  fail,
-  now,
-  inMinutes,
-} from '../util';
+import { ok, created, notFound, badRequest, requireParam, jsonBody, filterRows, fail, now } from '../util';
 import { route, OPERATE, OPERATE_OR_TASK, TASK } from '../secure';
 
 function findTask(request: Request) {
@@ -94,9 +83,16 @@ export const taskHandlers = [
     });
   }),
 
-  route('post', '/v2/task', OPERATE_OR_TASK, async ({ request }) => {
+  route('post', '/v2/task', OPERATE_OR_TASK, async ({ request, account }) => {
     const body = await jsonBody<Record<string, unknown>>(request);
     if (!body.Name || !body.TaskClass) return badRequest('Name and TaskClass are required');
+    const start = `${String(body.StartDate)} ${String(body.DailyStartTime)}`;
+    if (start <= now())
+      return fail(500, 'ERROR #7432: Start Date and Time must be after the current date and time');
+    if (body.TimePeriod === 'Weekly' && !body.TimePeriodDay)
+      return fail(500, 'ERROR #7426: At least 1 Run day Monday - Sunday must be selected');
+    if (body.TimePeriod === 'Run After' && !body.RunAfterGUID)
+      return fail(500, 'ERROR #7431: Run After Task value is required');
     const id = Math.max(...mockDb.tasks.map((t) => t.Id)) + 1;
     mockDb.tasks.push({
       Id: id,
@@ -106,9 +102,9 @@ export const taskHandlers = [
       Description: String(body.Description ?? ''),
       Suspended: false,
       LastFinished: '',
-      NextScheduled: inMinutes(60),
+      NextScheduled: body.TimePeriod === 'On Demand' ? '' : start,
       TaskClass: String(body.TaskClass),
-      RunAsUser: String(body.RunAsUser ?? '_SYSTEM'),
+      RunAsUser: String(body.RunAsUser || account.username),
       Priority: String(body.Priority ?? 'Normal'),
       TimePeriod: String(body.TimePeriod ?? 'Daily'),
       TimePeriodEvery: String(body.TimePeriodEvery ?? '1'),

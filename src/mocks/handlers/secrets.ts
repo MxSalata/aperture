@@ -22,9 +22,10 @@ const OAUTH_REGISTRATION = ['%Admin_OAuth2_Registration:U'];
 const SECRET_TYPES = new Set(['%Wallet.KeyValue', '%Wallet.SymmetricKey', '%Wallet.RSA']);
 const CLIENT_TYPES = new Set(['public', 'confidential', 'resource']);
 
+/** Names compare without case, but not the wallet's: IRIS keeps `Col.one` and `Col.ONE` apart. */
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const findCollection = (name: string | null) =>
-  name ? mockDb.walletCollections.find((c) => same(c.Name, name)) : undefined;
+  name ? mockDb.walletCollections.find((c) => c.Name === name) : undefined;
 const findDefinition = (id: string | null) =>
   id ? mockDb.oauthServerDefinitions.find((d) => same(d.ID, id)) : undefined;
 const findClientConfig = (name: string | null) =>
@@ -139,7 +140,7 @@ export const secretsHandlers = [
       return badRequest('Type must be %Wallet.KeyValue, %Wallet.SymmetricKey or %Wallet.RSA');
     if (!body.WalletSecretConfig || typeof body.WalletSecretConfig !== 'object')
       return badRequest('WalletSecretConfig is required');
-    const existing = c.secrets.find((s) => same(s.Name, name));
+    const existing = c.secrets.find((s) => s.Name === name);
     if (existing) {
       existing.Type = body.Type;
       recordAudit(account, 'WalletChange', `Wallet secret ${name} replaced`);
@@ -152,7 +153,7 @@ export const secretsHandlers = [
   route('delete', '/v2/wallet/secret', WALLET, ({ request, account }) => {
     const name = requireParam(request, 'name') ?? '';
     const c = findCollection(name.slice(0, Math.max(0, name.indexOf('.'))));
-    const s = c?.secrets.find((x) => same(x.Name, name));
+    const s = c?.secrets.find((x) => x.Name === name);
     if (!c || !s) return notFound('Wallet secret');
     c.secrets = c.secrets.filter((x) => x !== s);
     recordAudit(account, 'WalletChange', `Wallet secret ${name} deleted`);
@@ -377,11 +378,7 @@ export const secretsHandlers = [
     async ({ request, account }) => {
       const name = requireParam(request, 'applicationName');
       if (!name) return badRequest('applicationName is required');
-      const body = await jsonBody<Partial<OAuthClientConfigRec> & { OAuth2ServerDefinition?: string }>(
-        request,
-      );
-      // IRIS 2026.2 takes ServerDefinition (quirk oauth-client-server-definition); the spec's name is ignored.
-      const { OAuth2ServerDefinition: _spec, ...fields } = body;
+      const fields = await jsonBody<Partial<OAuthClientConfigRec>>(request);
       if (fields.ClientType && !CLIENT_TYPES.has(fields.ClientType))
         return badRequest('ClientType must be public, confidential or resource');
       const existing = findClientConfig(name);

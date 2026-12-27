@@ -10,6 +10,8 @@ export interface SpecQuirk {
   note: string;
   source: string;
   transformBody?: (body: Record<string, unknown>) => Record<string, unknown>;
+  /** IRIS wants a JSON body although the spec declares none. */
+  needsBody?: boolean;
   /** Where IRIS really serves the operation, when that is not the documented path. */
   servedAt?: string;
 }
@@ -22,6 +24,12 @@ export interface SpecQuirk {
 const MOVED: { method: string; path: string; servedAt: string }[] = [
   { method: 'POST', path: '/v2/security/oauth2/revoke', servedAt: '/v2/security/oauth2/server/revoke' },
 ];
+
+/** A body adapter that sends the field `from` as `to`, unless the body has `to` already. */
+const rename =
+  (from: string, to: string) =>
+  ({ [from]: value, ...body }: Record<string, unknown>): Record<string, unknown> =>
+    value === undefined || to in body ? body : { ...body, [to]: value };
 
 export const SPEC_QUIRKS: SpecQuirk[] = [
   ...MOVED.map((m) => ({
@@ -37,12 +45,32 @@ export const SPEC_QUIRKS: SpecQuirk[] = [
     appliesTo: (op) =>
       op.path === '/v2/security/oauth2/client/client-configuration' &&
       (op.method === 'PUT' || op.method === 'POST'),
-    note: 'IRIS 2026.2 accepts the field `ServerDefinition`; the spec names it `OAuth2ServerDefinition`. Aperture sends both when you fill the spec field.',
+    note: 'IRIS 2026.2 accepts the field `ServerDefinition`; the spec names it `OAuth2ServerDefinition`. Aperture sends the spec field under that name: IRIS refuses the other as unexpected (ERROR #40307).',
     source: 'IRIS Workbench verification record, IRIS Community 2026.2.0.221',
-    transformBody: (body) =>
-      body.OAuth2ServerDefinition !== undefined && body.ServerDefinition === undefined
-        ? { ...body, ServerDefinition: body.OAuth2ServerDefinition }
-        : body,
+    transformBody: rename('OAuth2ServerDefinition', 'ServerDefinition'),
+  },
+  {
+    id: 'smtp-password-name',
+    appliesTo: (op) => op.path === '/v2/security/web-auth/smtp-password' && op.method === 'POST',
+    note: 'IRIS 2026.2 names the field `SMTPPassword`; the spec writes `SMPTPPassword`, which IRIS refuses as unexpected (ERROR #40307). The Explorer sends the right name.',
+    source: 'Aperture write contract, IRIS Community 2026.2 Build 221U (scripts/live/write-contract.mjs)',
+    transformBody: rename('SMPTPPassword', 'SMTPPassword'),
+  },
+  {
+    id: 'web-app-type-refused',
+    appliesTo: (op) => op.path === '/v2/web-app' && op.method === 'PUT',
+    note: 'The spec lists `Type` among the fields of the body; IRIS 2026.2 refuses it (ERROR #40307). The Explorer leaves it out.',
+    source: 'Aperture write contract, IRIS Community 2026.2 Build 221U (scripts/live/write-contract.mjs)',
+    transformBody: ({ Type: _refused, ...body }) => body,
+  },
+  {
+    id: 'clear-count-body',
+    appliesTo: (op) =>
+      (op.path === '/v2/security/audit/event/clear-count' && op.method === 'POST') ||
+      (op.path === '/v2/security/superserver' && op.method === 'PUT'),
+    note: 'The spec declares no request body; IRIS 2026.2 answers 415 without one. Aperture sends `{}` for clear-count; for the superserver the fields go in this body.',
+    source: 'Aperture write contract, IRIS Community 2026.2 Build 221U (scripts/live/write-contract.mjs)',
+    needsBody: true,
   },
   {
     id: 'local-database-list-shape',
@@ -173,6 +201,11 @@ export function servedPath(op: { method: string; path: string }): string {
 export function documentedPath(method: string, path: string): string | null {
   if (MOVED.some((m) => m.method === method && m.path === path)) return null;
   return MOVED.find((m) => m.method === method && m.servedAt === path)?.path ?? path;
+}
+
+/** Whether the operation is sent with a body: as the spec says, or as IRIS wants it. */
+export function takesBody(op: { method: string; path: string; body?: unknown }): boolean {
+  return !!op.body || quirksFor(op).some((q) => q.needsBody);
 }
 
 export function applyQuirks(

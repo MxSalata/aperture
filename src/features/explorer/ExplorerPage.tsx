@@ -60,7 +60,7 @@ import { canUse } from '@/api/privileges';
 import { isReadOperation } from '@/api/readOnly';
 import { useJobs } from '@/stores/jobs';
 import { jobIdFromResponse } from '@/api/client';
-import { applyQuirks, quirksFor, servedPath } from '@/lib/quirks';
+import { applyQuirks, quirksFor, servedPath, takesBody } from '@/lib/quirks';
 import { humanize } from '@/components/KeyValueList';
 import {
   absoluteBaseUrl,
@@ -457,7 +457,7 @@ function OperationPanel({ op, doc }: { op: IndexedOperation; doc: OpenApiDoc | n
     ),
   );
   const exampleBody = useMemo(() => {
-    if (!doc || !op.body) return '';
+    if (!doc || !takesBody(op)) return '';
     const schema = requestBodySchema(doc, op.method, op.path);
     return JSON.stringify((schema ? exampleFromSchema(doc, schema) : {}) ?? {}, null, 2);
   }, [doc, op]);
@@ -485,7 +485,7 @@ function OperationPanel({ op, doc }: { op: IndexedOperation; doc: OpenApiDoc | n
       // An operation that declares a body always gets one: IRIS answers 415 to a bodiless
       // request even when every field is optional (quirk optional-body-415).
       let parsedBody: unknown = undefined;
-      if (op.body) parsedBody = body.trim() ? JSON.parse(body) : {};
+      if (takesBody(op)) parsedBody = body.trim() ? JSON.parse(body) : {};
       if (parsedBody && typeof parsedBody === 'object' && !Array.isArray(parsedBody))
         parsedBody = applyQuirks(op, parsedBody as Record<string, unknown>);
       // openapi-fetch has already parsed the body; use data/error rather than re-reading the stream.
@@ -639,7 +639,7 @@ function OperationPanel({ op, doc }: { op: IndexedOperation; doc: OpenApiDoc | n
           </Grid>
         </Paper>
       ) : null}
-      {op.body ? (
+      {takesBody(op) ? (
         <Paper p="sm" withBorder>
           <BodyEditor doc={doc} op={op} value={body} onChange={setBody} />
         </Paper>

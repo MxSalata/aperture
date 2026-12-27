@@ -149,15 +149,23 @@ describe('OAuth 2.0', () => {
     ).toBe(200);
   });
 
-  it('takes ServerDefinition as IRIS 2026.2 does, whichever name the client configuration was sent with', async () => {
+  it('takes ServerDefinition as IRIS 2026.2 does, and refuses the name the spec gives it', async () => {
     await signIn('_SYSTEM');
+    const refused = await call(
+      'PUT',
+      '/v2/security/oauth2/client/client-configuration?applicationName=lims',
+      { OAuth2ServerDefinition: 'login.example.org', ClientType: 'public' },
+    );
+    expect(refused.status).toBe(400);
+    expect(refused.json?.status?.summary).toContain("ERROR #40307: Field 'OAuth2ServerDefinition'");
     const created = await call(
       'PUT',
       '/v2/security/oauth2/client/client-configuration?applicationName=lims',
       {
-        OAuth2ServerDefinition: 'login.example.org',
         ServerDefinition: 'login.example.org',
         ClientType: 'public',
+        SSLConfiguration: '',
+        RedirectionEndpoint: {},
       },
     );
     expect(created.status).toBe(201);

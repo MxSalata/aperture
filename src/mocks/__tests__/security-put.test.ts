@@ -45,7 +45,9 @@ describe('security PUTs in the mock', () => {
     const missing = await put('/v2/security/resource?name=ProbeRes', { Description: 'x' });
     expect(missing.status).toBe(400);
     expect(missing.json.status?.summary).toMatch(/PublicPermission' is required/);
-    expect((await put('/v2/security/resource?name=ProbeRes', { PublicPermission: 'R' })).status).toBe(201);
+    expect(
+      (await put('/v2/security/resource?name=ProbeRes', { Description: 'x', PublicPermission: 'R' })).status,
+    ).toBe(201);
     expect((await put('/v2/security/resource?name=ProbeRes', { PublicPermission: null })).status).toBe(400);
     expect((await put('/v2/security/resource?name=ProbeRes', { Description: 'y' })).status).toBe(200);
     expect(mockDb.resources.find((r) => r.Name === 'ProbeRes')).toMatchObject({

@@ -1,0 +1,1628 @@
+{
+  "about": "What IRIS accepts in the body of each write operation, recorded by scripts/live/write-contract.mjs --record. body false: none is read. A field without a type is a plain value; open: any further field goes; required create: only while the object does not exist.",
+  "serverVersion": "IRIS for UNIX (Ubuntu Server LTS for x86-64 Containers) 2026.2 (Build 221U) Fri Jun 26 2026 09:58:52 EDT",
+  "capturedAt": "2026-12-27",
+  "operations": {
+    "POST /v2/async-result/cancel": {
+      "body": false
+    },
+    "POST /v2/async-result/pause": {
+      "body": false
+    },
+    "POST /v2/async-result/resume": {
+      "body": false
+    },
+    "PUT /v2/database": {
+      "body": true,
+      "fields": {
+        "MountRequired": {},
+        "MountAtStartup": {},
+        "ClusterMountMode": {},
+        "Directory": {},
+        "Server": {},
+        "StreamLocation": {}
+      }
+    },
+    "DELETE /v2/database": {
+      "body": false
+    },
+    "POST /v2/database-dir": {
+      "body": true,
+      "fields": {
+        "ResourceName": {},
+        "VolThreshold": {},
+        "BlockSize": {},
+        "Directory": {
+          "required": "always"
+        },
+        "GlobalJournalState": {},
+        "Encrypted": {},
+        "MirrorDBName": {},
+        "MirrorSetName": {},
+        "Size": {},
+        "EncryptionKeyID": {}
+      }
+    },
+    "PUT /v2/database-dir": {
+      "body": true,
+      "fields": {
+        "ClusterMountMode": {},
+        "ExpansionSize": {},
+        "MaxSize": {},
+        "NewGlobalCollation": {},
+        "NewGlobalIsKeep": {},
+        "NewVolumeDirectory": {},
+        "NewVolumeThreshold": {},
+        "GlobalJournalState": {},
+        "ReadOnly": {},
+        "ResourceName": {}
+      }
+    },
+    "DELETE /v2/database-dir": {
+      "body": false
+    },
+    "POST /v2/database-dir/compact": {
+      "body": true,
+      "fields": {
+        "TargetFreeSpace": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/database-dir/defragment": {
+      "body": false
+    },
+    "POST /v2/database-dir/dismount": {
+      "body": false
+    },
+    "POST /v2/database-dir/expand-volume": {
+      "body": true,
+      "fields": {
+        "InitialSize": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/database-dir/info": {
+      "body": false
+    },
+    "POST /v2/database-dir/integrity-check": {
+      "body": true,
+      "fields": {
+        "Databases": {
+          "type": "list",
+          "fields": {
+            "Directory": {
+              "required": "always"
+            },
+            "Globals": {
+              "type": "list"
+            }
+          }
+        },
+        "MaxProcesses": {},
+        "PartialCheck": {}
+      }
+    },
+    "POST /v2/database-dir/modify-size": {
+      "body": true,
+      "fields": {
+        "Size": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/database-dir/mount": {
+      "body": true,
+      "fields": {
+        "ReadOnly": {},
+        "Cluster": {},
+        "MirrorCatchup": {}
+      }
+    },
+    "POST /v2/database-dir/truncate": {
+      "body": true,
+      "fields": {
+        "TargetSize": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/device": {
+      "body": true,
+      "fields": {
+        "Alias": {},
+        "AlternateDevice": {},
+        "Description": {},
+        "OpenParameters": {},
+        "PhysicalDevice": {
+          "required": "always"
+        },
+        "Prompt": {},
+        "SubType": {
+          "required": "always"
+        },
+        "Type": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/device": {
+      "body": false
+    },
+    "PUT /v2/device/settings": {
+      "body": true,
+      "fields": {
+        "IOSettings": {
+          "type": "object",
+          "fields": {
+            "File": {},
+            "MagTape": {},
+            "Other": {},
+            "Terminal": {}
+          }
+        },
+        "TelnetSettings": {
+          "type": "object",
+          "fields": {
+            "DNSLookup": {},
+            "Port": {}
+          }
+        }
+      }
+    },
+    "PUT /v2/device/subtype": {
+      "body": true,
+      "fields": {
+        "Backspace": {},
+        "CursorControl": {},
+        "EraseEOF": {},
+        "EraseEOL": {},
+        "FormFeed": {},
+        "RightMargin": {
+          "required": "always"
+        },
+        "ScreenLength": {
+          "required": "always"
+        },
+        "ZU22Backspace": {},
+        "ZU22FormFeed": {}
+      }
+    },
+    "DELETE /v2/device/subtype": {
+      "body": false
+    },
+    "PUT /v2/doc-db": {
+      "body": true,
+      "fields": {
+        "Description": {},
+        "Enabled": {},
+        "Resource": {}
+      }
+    },
+    "DELETE /v2/doc-db": {
+      "body": false
+    },
+    "DELETE /v2/ecp/application-server-ssl-connection": {
+      "body": false
+    },
+    "POST /v2/ecp/application-server-ssl-connection/authorize": {
+      "body": false
+    },
+    "POST /v2/ecp/application-server-ssl-connection/reject": {
+      "body": false
+    },
+    "PUT /v2/ecp/data-server": {
+      "body": true,
+      "fields": {
+        "Address": {
+          "required": "always"
+        },
+        "BatchMode": {},
+        "MirrorConnection": {},
+        "SSLConfig": {},
+        "Port": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/ecp/data-server": {
+      "body": false
+    },
+    "POST /v2/ecp/data-server/action": {
+      "body": true,
+      "fields": {
+        "Action": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/ecp/settings": {
+      "body": true,
+      "fields": {
+        "AppServerSettings": {
+          "type": "object",
+          "fields": {
+            "MaxServers": {},
+            "ClientReconnectDuration": {},
+            "ClientReconnectInterval": {}
+          }
+        },
+        "DataServerSettings": {
+          "type": "object",
+          "fields": {
+            "MaxServerConn": {},
+            "ServerTroubleDuration": {},
+            "SSLECPServer": {}
+          }
+        }
+      }
+    },
+    "PUT /v2/ext-lang-server": {
+      "body": true,
+      "open": true,
+      "fields": {
+        "Type": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/ext-lang-server": {
+      "body": false
+    },
+    "POST /v2/ext-lang-server/start": {
+      "body": false
+    },
+    "POST /v2/ext-lang-server/stop": {
+      "body": false
+    },
+    "PUT /v2/fs-access-purpose": {
+      "body": true,
+      "fields": {
+        "Restricted": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/fs-access-purpose": {
+      "body": false
+    },
+    "PUT /v2/fs-access-purpose/path": {
+      "body": false
+    },
+    "DELETE /v2/fs-access-purpose/path": {
+      "body": false
+    },
+    "POST /v2/journal/file/integrity-check": {
+      "body": true,
+      "fields": {
+        "CheckDetails": {}
+      }
+    },
+    "POST /v2/journal/file/records": {
+      "body": false
+    },
+    "PUT /v2/journal/settings": {
+      "body": true,
+      "fields": {
+        "AlternateDirectory": {},
+        "ArchiveName": {},
+        "BackupsBeforePurge": {},
+        "CurrentDirectory": {},
+        "DaysBeforePurge": {},
+        "FileSizeLimit": {},
+        "FreezeOnError": {},
+        "JournalFilePrefix": {},
+        "JournalcspSession": {},
+        "PurgeArchived": {},
+        "CompressFiles": {},
+        "wijdir": {},
+        "targwijsz": {}
+      }
+    },
+    "POST /v2/journal/switch-dir": {
+      "body": false
+    },
+    "POST /v2/journal/switch-file": {
+      "body": false
+    },
+    "PUT /v2/license/key": {
+      "body": true,
+      "fields": {
+        "Key": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/license/key/validate": {
+      "body": true,
+      "fields": {
+        "Key": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/license/server": {
+      "body": true,
+      "fields": {
+        "Address": {
+          "required": "create"
+        },
+        "Port": {
+          "required": "create"
+        },
+        "KeyDirectory": {}
+      }
+    },
+    "DELETE /v2/license/server": {
+      "body": false
+    },
+    "DELETE /v2/lock": {
+      "body": false
+    },
+    "PUT /v2/namespace": {
+      "body": true,
+      "fields": {
+        "Globals": {
+          "required": "create"
+        },
+        "Routines": {
+          "required": "create"
+        },
+        "TempGlobals": {}
+      }
+    },
+    "DELETE /v2/namespace": {
+      "body": false
+    },
+    "POST /v2/namespace/copy-mappings": {
+      "body": true,
+      "fields": {
+        "SourceNamespace": {
+          "required": "always"
+        },
+        "DestinationNamespace": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/namespace/enable-interop": {
+      "body": false
+    },
+    "PUT /v2/namespace/global-mapping": {
+      "body": true,
+      "fields": {
+        "Collation": {},
+        "Database": {
+          "required": "create"
+        },
+        "LockDatabase": {}
+      }
+    },
+    "DELETE /v2/namespace/global-mapping": {
+      "body": false
+    },
+    "PUT /v2/namespace/package-mapping": {
+      "body": true,
+      "fields": {
+        "Database": {
+          "required": "create"
+        }
+      }
+    },
+    "DELETE /v2/namespace/package-mapping": {
+      "body": false
+    },
+    "PUT /v2/namespace/routine-mapping": {
+      "body": true,
+      "fields": {
+        "Database": {
+          "required": "create"
+        }
+      }
+    },
+    "DELETE /v2/namespace/routine-mapping": {
+      "body": false
+    },
+    "POST /v2/process/broadcast": {
+      "body": true,
+      "fields": {
+        "Message": {
+          "required": "always"
+        },
+        "PidList": {
+          "type": "list",
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/process/resume": {
+      "body": false
+    },
+    "POST /v2/process/suspend": {
+      "body": false
+    },
+    "POST /v2/process/terminate": {
+      "body": false
+    },
+    "PUT /v2/security/audit/enabled": {
+      "body": true,
+      "fields": {
+        "Enabled": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/audit/event": {
+      "body": true,
+      "fields": {
+        "Description": {},
+        "Enabled": {}
+      }
+    },
+    "DELETE /v2/security/audit/event": {
+      "body": false
+    },
+    "POST /v2/security/audit/event/clear-count": {
+      "body": true,
+      "open": true,
+      "fields": {}
+    },
+    "POST /v2/security/audit/record/copy": {
+      "body": true,
+      "fields": {
+        "AuditCopyNamespace": {
+          "required": "always"
+        },
+        "DeleteAfterCopy": {
+          "required": "always"
+        },
+        "BeginDateTime": {
+          "required": "always"
+        },
+        "EndDateTime": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/security/audit/record/purge": {
+      "body": true,
+      "fields": {
+        "BeginDateTime": {
+          "required": "always"
+        },
+        "EndDateTime": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/security/audit/records": {
+      "body": false
+    },
+    "POST /v2/security/encryption/file": {
+      "body": true,
+      "fields": {
+        "File": {
+          "required": "always"
+        },
+        "AdminName": {
+          "required": "always"
+        },
+        "AdminPassword": {
+          "required": "always"
+        },
+        "KeyLen": {
+          "required": "always"
+        },
+        "Description": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/security/encryption/file/activate": {
+      "body": true,
+      "fields": {
+        "Action": {
+          "required": "always"
+        },
+        "AdminName": {
+          "required": "always"
+        },
+        "AdminPassword": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/security/encryption/file/admin": {
+      "body": true,
+      "fields": {
+        "NewAdminName": {
+          "required": "always"
+        },
+        "NewAdminPassword": {
+          "required": "always"
+        },
+        "OldAdminName": {
+          "required": "always"
+        },
+        "OldAdminPassword": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/security/encryption/file/admin": {
+      "body": false
+    },
+    "POST /v2/security/encryption/file/key": {
+      "body": true,
+      "fields": {
+        "KeyLen": {
+          "required": "always"
+        },
+        "Description": {
+          "required": "always"
+        },
+        "AdminName": {
+          "required": "always"
+        },
+        "AdminPassword": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/security/encryption/file/key": {
+      "body": false
+    },
+    "POST /v2/security/encryption/key/deactivate": {
+      "body": true,
+      "fields": {
+        "Action": {
+          "required": "always"
+        },
+        "AdminName": {
+          "required": "always"
+        },
+        "AdminPassword": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/encryption/settings": {
+      "body": true,
+      "fields": {
+        "DBEncStartMode": {
+          "required": "always"
+        },
+        "DBEncJournal": {
+          "required": "always"
+        },
+        "DBEncIRISSecurity": {
+          "required": "always"
+        },
+        "DBEncIRISTemp": {
+          "required": "always"
+        },
+        "AuditEncrypt": {
+          "required": "always"
+        },
+        "DBEncStartKMIPServer": {
+          "required": "always"
+        },
+        "DBEncStartKeyFile": {
+          "required": "always"
+        },
+        "DBEncDefaultKeyID": {},
+        "DBEncJournalKeyID": {},
+        "AdminName": {},
+        "AdminPassword": {}
+      }
+    },
+    "PUT /v2/security/ldap/configuration": {
+      "body": true,
+      "fields": {
+        "Description": {},
+        "LDAPAttributes": {
+          "type": "list"
+        },
+        "LDAPAttributeComment": {},
+        "LDAPAttributeFullName": {},
+        "LDAPAttributeMail": {},
+        "LDAPAttributeMobile": {},
+        "LDAPAttributeMobileProvider": {},
+        "LDAPAttributeNameSpace": {},
+        "LDAPAttributeRoutine": {},
+        "LDAPAttributeRoles": {},
+        "LDAPAttributeEscalationRoles": {},
+        "LDAPBaseDN": {},
+        "LDAPBaseDNForGroups": {},
+        "LDAPCACertFile": {},
+        "LDAPClientTimeout": {},
+        "LDAPFlags": {},
+        "LDAPGroupId": {},
+        "LDAPHostNames": {
+          "type": "list"
+        },
+        "LDAPInstanceId": {},
+        "OrganizationId": {},
+        "GroupId": {},
+        "InstanceId": {},
+        "RoleId": {},
+        "EscalationRoleId": {},
+        "RoutineId": {},
+        "NamespaceId": {},
+        "DelimiterId": {},
+        "LDAPSearchUsername": {},
+        "LDAPServerTimeout": {},
+        "LDAPUniqueDNIdentifier": {}
+      }
+    },
+    "DELETE /v2/security/ldap/configuration": {
+      "body": false
+    },
+    "POST /v2/security/ldap/configuration/search-password": {
+      "body": true,
+      "fields": {
+        "LDAPSearchPassword": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/security/ldap/test": {
+      "body": true,
+      "fields": {
+        "Username": {
+          "required": "always"
+        },
+        "Password": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/mft/connection": {
+      "body": true,
+      "fields": {
+        "Service": {
+          "required": "always"
+        },
+        "URL": {
+          "required": "always"
+        },
+        "SSLConfiguration": {
+          "required": "always"
+        },
+        "Username": {
+          "required": "always"
+        },
+        "ApplicationName": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/security/mft/connection": {
+      "body": false
+    },
+    "DELETE /v2/security/mft/connection/token": {
+      "body": false
+    },
+    "PUT /v2/security/oauth2/client/client-configuration": {
+      "body": true,
+      "fields": {
+        "Enabled": {},
+        "Description": {},
+        "ClientType": {},
+        "SSLConfiguration": {
+          "required": "always"
+        },
+        "RedirectionEndpoint": {
+          "required": "always"
+        },
+        "DefaultScope": {},
+        "JWTAudience": {},
+        "ClientCredentials": {},
+        "Metadata": {
+          "type": "object",
+          "open": true
+        },
+        "ServerDefinition": {}
+      }
+    },
+    "DELETE /v2/security/oauth2/client/client-configuration": {
+      "body": false
+    },
+    "POST /v2/security/oauth2/client/client-configuration/register-client": {
+      "body": false
+    },
+    "POST /v2/security/oauth2/client/client-configuration/rotate-keys": {
+      "body": false
+    },
+    "POST /v2/security/oauth2/client/client-configuration/secrets": {
+      "body": true,
+      "fields": {
+        "ClientPassword": {},
+        "ClientSecret": {},
+        "Metadata": {
+          "type": "object",
+          "fields": {
+            "registration_access_token": {}
+          }
+        }
+      }
+    },
+    "POST /v2/security/oauth2/client/server-definition": {
+      "body": true,
+      "fields": {
+        "IssuerEndpoint": {
+          "required": "always"
+        },
+        "SSLConfiguration": {
+          "required": "always"
+        },
+        "ServerCredentials": {},
+        "Metadata": {
+          "type": "object",
+          "open": true
+        }
+      }
+    },
+    "PUT /v2/security/oauth2/client/server-definition": {
+      "body": true,
+      "fields": {
+        "IssuerEndpoint": {},
+        "SSLConfiguration": {},
+        "ServerCredentials": {},
+        "Metadata": {
+          "type": "object",
+          "open": true
+        }
+      }
+    },
+    "DELETE /v2/security/oauth2/client/server-definition": {
+      "body": false
+    },
+    "POST /v2/security/oauth2/client/server-definition/initial-access-token": {
+      "body": true,
+      "fields": {
+        "InitialAccessToken": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/oauth2/resource-server": {
+      "body": true,
+      "fields": {
+        "Enabled": {},
+        "Description": {},
+        "IssuerEndpoint": {},
+        "ScopeRequiredToConnect": {},
+        "Audiences": {
+          "type": "list"
+        },
+        "AccessTokenIsJWT": {},
+        "AlwaysCallIntrospection": {},
+        "ClientId": {},
+        "IntrospectionAuthMethod": {},
+        "UseOIDC": {},
+        "Authenticator": {
+          "type": "object",
+          "open": true
+        }
+      }
+    },
+    "DELETE /v2/security/oauth2/resource-server": {
+      "body": false
+    },
+    "PUT /v2/security/oauth2/resource-server/mapping": {
+      "body": true,
+      "fields": {
+        "Resource": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/security/oauth2/resource-server/mapping": {
+      "body": false
+    },
+    "POST /v2/security/oauth2/resource-server/secret": {
+      "body": true,
+      "fields": {
+        "ClientSecret": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/security/oauth2/revoke": {
+      "body": false
+    },
+    "PUT /v2/security/oauth2/server": {
+      "body": true,
+      "fields": {
+        "IssuerEndpoint": {
+          "required": "always"
+        },
+        "Description": {
+          "required": "always"
+        },
+        "AccessTokenInterval": {
+          "required": "always"
+        },
+        "AuthorizationCodeInterval": {
+          "required": "always"
+        },
+        "RefreshTokenInterval": {
+          "required": "always"
+        },
+        "SessionInterval": {
+          "required": "always"
+        },
+        "ClientSecretInterval": {
+          "required": "always"
+        },
+        "SupportedScopes": {
+          "type": "list",
+          "fields": {
+            "Scope": {
+              "required": "always"
+            },
+            "Description": {
+              "required": "always"
+            }
+          },
+          "required": "always"
+        },
+        "DefaultScope": {
+          "required": "always"
+        },
+        "AllowUnsupportedScope": {
+          "required": "always"
+        },
+        "ReturnRefreshToken": {
+          "required": "always"
+        },
+        "SupportSession": {
+          "required": "always"
+        },
+        "AudRequired": {
+          "required": "always"
+        },
+        "AllowPublicClientRefresh": {
+          "required": "always"
+        },
+        "ForcePKCEForPublicClients": {
+          "required": "always"
+        },
+        "ForcePKCEForConfidentialClients": {
+          "required": "always"
+        },
+        "CustomizationRoles": {
+          "type": "list",
+          "required": "always"
+        },
+        "CustomizationNamespace": {
+          "required": "always"
+        },
+        "AuthenticateClass": {
+          "required": "always"
+        },
+        "SessionClass": {
+          "required": "always"
+        },
+        "ValidateUserClass": {
+          "required": "always"
+        },
+        "GenerateTokenClass": {
+          "required": "always"
+        },
+        "RevokeTokenClass": {
+          "required": "always"
+        },
+        "ServerCredentials": {
+          "required": "always"
+        },
+        "SigningAlgorithm": {
+          "required": "always"
+        },
+        "EncryptionAlgorithm": {
+          "required": "always"
+        },
+        "KeyAlgorithm": {
+          "required": "always"
+        },
+        "SSLConfiguration": {
+          "required": "always"
+        },
+        "Metadata": {
+          "type": "object",
+          "open": true,
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/security/oauth2/server": {
+      "body": false
+    },
+    "POST /v2/security/oauth2/server/client": {
+      "body": true,
+      "fields": {
+        "Name": {},
+        "RedirectURL": {
+          "type": "list"
+        },
+        "LaunchURL": {},
+        "DefaultScope": {},
+        "Description": {},
+        "ClientType": {},
+        "ClientCredentials": {},
+        "Metadata": {
+          "type": "object",
+          "open": true
+        }
+      }
+    },
+    "PUT /v2/security/oauth2/server/client": {
+      "body": true,
+      "fields": {
+        "Name": {},
+        "RedirectURL": {
+          "type": "list"
+        },
+        "LaunchURL": {},
+        "DefaultScope": {},
+        "Description": {},
+        "ClientType": {},
+        "ClientCredentials": {},
+        "Metadata": {
+          "type": "object",
+          "open": true
+        }
+      }
+    },
+    "DELETE /v2/security/oauth2/server/client": {
+      "body": false
+    },
+    "POST /v2/security/oauth2/server/client/secret": {
+      "body": true,
+      "fields": {
+        "ClientSecret": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/security/oauth2/server/password": {
+      "body": true,
+      "fields": {
+        "ServerPassword": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/privileged-routine": {
+      "body": true,
+      "fields": {
+        "Description": {},
+        "Enabled": {},
+        "MatchRoles": {
+          "type": "list",
+          "fields": {
+            "MatchRole": {
+              "required": "always"
+            },
+            "TargetRoles": {
+              "type": "list",
+              "required": "always"
+            }
+          }
+        },
+        "Resource": {},
+        "Routines": {
+          "type": "list",
+          "fields": {
+            "RoutineOrClass": {
+              "required": "always"
+            },
+            "Db": {
+              "required": "always"
+            },
+            "Type": {
+              "required": "always"
+            }
+          }
+        }
+      }
+    },
+    "DELETE /v2/security/privileged-routine": {
+      "body": false
+    },
+    "PUT /v2/security/resource": {
+      "body": true,
+      "fields": {
+        "Description": {
+          "required": "create"
+        },
+        "PublicPermission": {
+          "required": "create"
+        }
+      }
+    },
+    "DELETE /v2/security/resource": {
+      "body": false
+    },
+    "PUT /v2/security/role": {
+      "body": true,
+      "fields": {
+        "Description": {},
+        "GrantedRoles": {
+          "type": "list"
+        },
+        "EscalationOnly": {},
+        "Resources": {
+          "type": "list",
+          "fields": {
+            "Name": {
+              "required": "always"
+            },
+            "Permissions": {
+              "required": "always"
+            }
+          }
+        }
+      }
+    },
+    "DELETE /v2/security/role": {
+      "body": false
+    },
+    "PUT /v2/security/service": {
+      "body": true,
+      "fields": {
+        "AutheEnabled": {},
+        "ClientSystems": {
+          "type": "list"
+        },
+        "Description": {},
+        "Enabled": {}
+      }
+    },
+    "POST /v2/security/sql-admin-privilege/grant": {
+      "body": false
+    },
+    "POST /v2/security/sql-admin-privilege/revoke": {
+      "body": false
+    },
+    "POST /v2/security/sql-column-privilege/grant": {
+      "body": false
+    },
+    "POST /v2/security/sql-column-privilege/revoke": {
+      "body": false
+    },
+    "POST /v2/security/sql-privilege/grant": {
+      "body": false
+    },
+    "POST /v2/security/sql-privilege/revoke": {
+      "body": false
+    },
+    "PUT /v2/security/ssl-configuration": {
+      "body": true,
+      "fields": {
+        "AuthorizeCN": {},
+        "CAFile": {},
+        "CAPath": {},
+        "CertificateFile": {},
+        "CipherList": {
+          "type": "list"
+        },
+        "Ciphersuites": {
+          "type": "list"
+        },
+        "Description": {},
+        "DiffieHellmanBits": {},
+        "Enabled": {
+          "required": "create"
+        },
+        "OCSP": {},
+        "OCSPIssuerCert": {},
+        "OCSPResponseFile": {},
+        "OCSPTimeout": {},
+        "OCSPURL": {},
+        "PrivateKeyFile": {},
+        "PrivateKeyType": {},
+        "TLSMaxVersion": {},
+        "TLSMinVersion": {},
+        "Type": {
+          "required": "create"
+        },
+        "VerifyDepth": {},
+        "VerifyPeer": {
+          "required": "create"
+        },
+        "PrivateKeyPassword": {}
+      }
+    },
+    "DELETE /v2/security/ssl-configuration": {
+      "body": false
+    },
+    "POST /v2/security/ssl-configuration/test": {
+      "body": true,
+      "fields": {
+        "Host": {
+          "required": "always"
+        },
+        "Port": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/superserver": {
+      "body": true,
+      "open": true,
+      "fields": {}
+    },
+    "DELETE /v2/security/superserver": {
+      "body": false
+    },
+    "POST /v2/security/user": {
+      "body": true,
+      "fields": {
+        "User": {
+          "type": "object",
+          "fields": {
+            "AccountNeverExpires": {},
+            "AutheEnabled": {},
+            "ChangePassword": {},
+            "Comment": {},
+            "EmailAddress": {},
+            "Enabled": {},
+            "ExpirationDate": {},
+            "FullName": {},
+            "HOTPKeyDisplay": {},
+            "NameSpace": {},
+            "PasswordNeverExpires": {},
+            "PhoneNumber": {},
+            "PhoneProvider": {},
+            "Roles": {
+              "type": "list"
+            },
+            "EscalationRoles": {
+              "type": "list"
+            },
+            "Routine": {}
+          },
+          "required": "always"
+        },
+        "Password": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/user": {
+      "body": true,
+      "fields": {
+        "AccountNeverExpires": {},
+        "AutheEnabled": {},
+        "ChangePassword": {},
+        "Comment": {},
+        "EmailAddress": {},
+        "Enabled": {},
+        "ExpirationDate": {},
+        "FullName": {},
+        "HOTPKeyDisplay": {},
+        "NameSpace": {},
+        "PasswordNeverExpires": {},
+        "PhoneNumber": {},
+        "PhoneProvider": {},
+        "Roles": {
+          "type": "list"
+        },
+        "EscalationRoles": {
+          "type": "list"
+        },
+        "Routine": {}
+      }
+    },
+    "DELETE /v2/security/user": {
+      "body": false
+    },
+    "POST /v2/security/user/password": {
+      "body": true,
+      "fields": {
+        "NewPassword": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/web-auth": {
+      "body": true,
+      "fields": {
+        "AutheUnauthenticated": {},
+        "AutheOS": {},
+        "AutheOSDelegated": {},
+        "AutheOSLDAP": {},
+        "AutheCache": {},
+        "AutheDelegated": {},
+        "AutheAlwaysTryDelegated": {},
+        "AutheKB": {},
+        "AutheLDAP": {},
+        "AutheLDAPCache": {},
+        "AutheOAuth2": {},
+        "AutheLoginToken": {},
+        "AutheTwoFactorSMS": {},
+        "AutheTwoFactorPW": {},
+        "LoginCookieTimeout": {},
+        "SMTPServer": {},
+        "SMTPUsername": {},
+        "TwoFactorFrom": {},
+        "TwoFactorTimeout": {},
+        "JWTIssuer": {},
+        "JWTSigAlg": {}
+      }
+    },
+    "POST /v2/security/web-auth/smtp-password": {
+      "body": true,
+      "fields": {
+        "SMTPPassword": {
+          "required": "always"
+        }
+      }
+    },
+    "POST /v2/security/x509-credential": {
+      "body": true,
+      "fields": {
+        "Alias": {
+          "required": "always"
+        },
+        "OwnerList": {
+          "type": "list"
+        },
+        "CAFile": {},
+        "PeerNames": {
+          "type": "list"
+        },
+        "PrivateKeyPassword": {},
+        "PrivateKeyFile": {},
+        "CertificateFile": {
+          "required": "always"
+        }
+      }
+    },
+    "PUT /v2/security/x509-credential": {
+      "body": true,
+      "fields": {
+        "OwnerList": {
+          "type": "list"
+        },
+        "CAFile": {},
+        "PeerNames": {
+          "type": "list"
+        }
+      }
+    },
+    "DELETE /v2/security/x509-credential": {
+      "body": false
+    },
+    "POST /v2/task": {
+      "body": true,
+      "fields": {
+        "Name": {
+          "required": "always"
+        },
+        "RunAsUser": {
+          "required": "always"
+        },
+        "EmailOnCompletion": {
+          "type": "list",
+          "required": "always"
+        },
+        "EmailOnError": {
+          "type": "list",
+          "required": "always"
+        },
+        "EmailOnExpiration": {
+          "type": "list",
+          "required": "always"
+        },
+        "EmailOutput": {
+          "required": "always"
+        },
+        "Expires": {
+          "required": "always"
+        },
+        "ExpiresDays": {
+          "required": "always"
+        },
+        "ExpiresHours": {
+          "required": "always"
+        },
+        "ExpiresMinutes": {
+          "required": "always"
+        },
+        "OpenOutputFile": {
+          "required": "always"
+        },
+        "OutputDirectory": {
+          "required": "always"
+        },
+        "OutputFilename": {
+          "required": "always"
+        },
+        "OutputFileIsBinary": {
+          "required": "always"
+        },
+        "SuspendOnError": {
+          "required": "always"
+        },
+        "SuspendTerminated": {
+          "required": "always"
+        },
+        "Priority": {
+          "required": "always"
+        },
+        "TaskClass": {
+          "required": "always"
+        },
+        "IsBatch": {
+          "required": "always"
+        },
+        "NameSpace": {
+          "required": "always"
+        },
+        "TimePeriod": {
+          "required": "always"
+        },
+        "TimePeriodEvery": {
+          "required": "always"
+        },
+        "TimePeriodDay": {
+          "required": "always"
+        },
+        "DailyFrequency": {
+          "required": "always"
+        },
+        "DailyFrequencyTime": {
+          "required": "always"
+        },
+        "DailyIncrement": {
+          "required": "always"
+        },
+        "DailyStartTime": {
+          "required": "always"
+        },
+        "DailyEndTime": {
+          "required": "always"
+        },
+        "RunAfterGUID": {
+          "required": "always"
+        },
+        "StartDate": {
+          "required": "always"
+        },
+        "EndDate": {
+          "required": "always"
+        },
+        "MirrorStatus": {
+          "required": "always"
+        },
+        "RescheduleOnStart": {
+          "required": "always"
+        },
+        "Description": {
+          "required": "always"
+        },
+        "Settings": {
+          "type": "object",
+          "open": true
+        }
+      }
+    },
+    "PUT /v2/task": {
+      "body": true,
+      "fields": {
+        "Name": {},
+        "RunAsUser": {},
+        "EmailOnCompletion": {
+          "type": "list"
+        },
+        "EmailOnError": {
+          "type": "list"
+        },
+        "EmailOnExpiration": {
+          "type": "list"
+        },
+        "EmailOutput": {},
+        "Expires": {},
+        "ExpiresDays": {},
+        "ExpiresHours": {},
+        "ExpiresMinutes": {},
+        "OpenOutputFile": {},
+        "OutputDirectory": {},
+        "OutputFilename": {},
+        "OutputFileIsBinary": {},
+        "SuspendOnError": {},
+        "SuspendTerminated": {},
+        "Priority": {},
+        "TaskClass": {},
+        "IsBatch": {},
+        "NameSpace": {},
+        "TimePeriod": {},
+        "TimePeriodEvery": {},
+        "TimePeriodDay": {},
+        "DailyFrequency": {},
+        "DailyFrequencyTime": {},
+        "DailyIncrement": {},
+        "DailyStartTime": {},
+        "DailyEndTime": {},
+        "RunAfterGUID": {},
+        "StartDate": {},
+        "EndDate": {},
+        "MirrorStatus": {},
+        "RescheduleOnStart": {},
+        "Description": {},
+        "Settings": {
+          "type": "object",
+          "open": true
+        }
+      }
+    },
+    "DELETE /v2/task": {
+      "body": false
+    },
+    "POST /v2/task/manager/resume": {
+      "body": false
+    },
+    "POST /v2/task/manager/run": {
+      "body": false
+    },
+    "POST /v2/task/manager/suspend": {
+      "body": false
+    },
+    "POST /v2/task/resume": {
+      "body": false
+    },
+    "POST /v2/task/run": {
+      "body": true,
+      "fields": {
+        "RunNow": {
+          "required": "always"
+        },
+        "Datetime": {}
+      }
+    },
+    "POST /v2/task/suspend": {
+      "body": true,
+      "fields": {
+        "LeaveInQueue": {}
+      }
+    },
+    "PUT /v2/wallet/collection": {
+      "body": true,
+      "fields": {
+        "EditResource": {
+          "required": "create"
+        },
+        "UseResource": {
+          "required": "create"
+        }
+      }
+    },
+    "DELETE /v2/wallet/collection": {
+      "body": false
+    },
+    "PUT /v2/wallet/secret": {
+      "body": true,
+      "fields": {
+        "Type": {
+          "required": "always"
+        },
+        "WalletSecretConfig": {
+          "type": "object",
+          "open": true,
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/wallet/secret": {
+      "body": false
+    },
+    "PUT /v2/web-app": {
+      "body": true,
+      "fields": {
+        "AutheEnabled": {},
+        "AutoCompile": {},
+        "ChangePasswordPage": {},
+        "CookiePath": {},
+        "CorsAllowlist": {
+          "type": "list"
+        },
+        "CorsCredentialsAllowed": {},
+        "CorsHeadersList": {
+          "type": "list"
+        },
+        "CSPZENEnabled": {},
+        "CSRFToken": {},
+        "DeepSeeEnabled": {},
+        "Description": {},
+        "DispatchClass": {},
+        "Enabled": {},
+        "ErrorPage": {},
+        "EventClass": {},
+        "GroupById": {},
+        "iKnowEnabled": {},
+        "InbndWebServicesEnabled": {},
+        "IsNameSpaceDefault": {},
+        "JWTAuthEnabled": {},
+        "JWTAccessTokenTimeout": {},
+        "JWTRefreshTokenTimeout": {},
+        "LockCSPName": {},
+        "LoginPage": {},
+        "MatchRoles": {
+          "type": "list",
+          "fields": {
+            "MatchRole": {
+              "required": "always"
+            },
+            "TargetRoles": {
+              "type": "list",
+              "required": "always"
+            }
+          }
+        },
+        "NameSpace": {
+          "required": "create"
+        },
+        "Package": {},
+        "Path": {},
+        "PermittedClasses": {},
+        "Recurse": {},
+        "RedirectEmptyPath": {},
+        "Resource": {},
+        "ServeFiles": {},
+        "ServeFilesTimeout": {},
+        "SuperClass": {},
+        "Timeout": {},
+        "TraceEnabled": {},
+        "TwoFactorEnabled": {},
+        "UseCookies": {},
+        "SessionScope": {},
+        "UserCookieScope": {},
+        "WSGIAppLocation": {},
+        "WSGIAppName": {},
+        "WSGICallable": {},
+        "WSGIDebug": {},
+        "WSGIType": {}
+      }
+    },
+    "DELETE /v2/web-app": {
+      "body": false
+    },
+    "PUT /v2/web-app/pct-access": {
+      "body": true,
+      "fields": {
+        "AllowAccess": {
+          "required": "always"
+        }
+      }
+    },
+    "DELETE /v2/web-app/pct-access": {
+      "body": false
+    },
+    "DELETE /v2/web-session": {
+      "body": false
+    },
+    "PUT /v2/wqm-category": {
+      "body": true,
+      "fields": {
+        "DefaultWorkers": {
+          "required": "create"
+        },
+        "MaxActiveWorkers": {
+          "required": "create"
+        },
+        "MaxWorkers": {},
+        "MaxTotalWorkers": {
+          "required": "create"
+        },
+        "AlwaysQueue": {}
+      }
+    },
+    "DELETE /v2/wqm-category": {
+      "body": false
+    }
+  }
+}

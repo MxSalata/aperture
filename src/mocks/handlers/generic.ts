@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { authenticate, holds } from '../auth';
 import { fail, forbidden, unauthorized, accepted } from '../util';
 import { apiBasePath } from '../secure';
+import { refuseBody } from '../writeContract';
 import { exampleFromSchema, loadSpec, resultSchema } from '@/lib/openapi';
 import { findIndexedOperation } from '@/lib/specIndex';
 import { startAsyncTask } from '../async';
@@ -25,6 +26,10 @@ export const genericHandler = http.all('*/api/admin/v2/*', async ({ request }) =
   const account = authenticate(request);
   if (!account) return unauthorized();
   if (!holds(account, op.privileges)) return forbidden(op.privileges.join(' or '));
+
+  // Nothing is kept here, so an object never exists yet.
+  const refused = await refuseBody(op.method, op.path, request, () => Promise.resolve(false));
+  if (refused) return refused;
 
   const doc = await loadSpec();
   const schema = resultSchema(doc, op.method, op.path);

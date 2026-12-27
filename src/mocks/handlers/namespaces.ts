@@ -187,16 +187,16 @@ export const namespaceHandlers = [
   route('get', '/v2/namespace/routine-mapping', MANAGE, ({ request }) => {
     const n = find(requireParam(request, 'namespace'));
     const m = n?.routineMappings.find((g) => g.Name === requireParam(request, 'name'));
-    return m ? ok({ Database: m.Database, Type: m.Type }) : notFound('Routine mapping');
+    return m ? ok({ Database: m.Database }) : notFound('Routine mapping');
   }),
   route('put', '/v2/namespace/routine-mapping', MANAGE, async ({ request }) => {
     const n = find(requireParam(request, 'namespace'));
     const name = requireParam(request, 'name');
     if (!n || !name) return badRequest('namespace and name are required');
-    const body = await jsonBody<{ Database?: string; Type?: string }>(request);
+    const body = await jsonBody<{ Database?: string }>(request);
     if (!body.Database) return badRequest('Database is required');
     const existing = n.routineMappings.find((g) => g.Name === name);
-    const rec = { Name: name, Type: body.Type || 'ALL', Database: body.Database };
+    const rec = { Name: name, Type: '', Database: body.Database };
     if (existing) Object.assign(existing, rec);
     else n.routineMappings.push(rec);
     return existing ? ok({}, { summary: 'Mapping updated' }) : created({}, ['Mapping created']);

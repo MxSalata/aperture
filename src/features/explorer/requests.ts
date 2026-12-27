@@ -1,4 +1,4 @@
-import { applyQuirks, servedPath } from '@/lib/quirks';
+import { applyQuirks, servedPath, takesBody } from '@/lib/quirks';
 import {
   exampleFromSchema,
   groupLabel,
@@ -28,7 +28,7 @@ export function operationRequest(
   if (op.privileges.length) notes.push(`Needs ${op.privileges.join(', ')}`);
   if (op.async) notes.push('Answers 202 Accepted: poll the Location header (/v2/async-result?id=…)');
   let text: string | undefined;
-  if (op.body) {
+  if (takesBody(op)) {
     let parsed: unknown = {};
     if (body !== undefined) {
       try {

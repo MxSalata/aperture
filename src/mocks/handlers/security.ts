@@ -31,6 +31,9 @@ const userDetailShape = (u: UserRec) => {
   const { Name: _n, Type: _t, password: _p, Namespace, ...rest } = u;
   return { ...rest, NameSpace: Namespace };
 };
+/** IRIS folds the case of these names. */
+const named = <T extends { Name: string }>(rows: T[], name: string | null) =>
+  rows.find((r) => r.Name.toLowerCase() === name?.toLowerCase());
 const findUser = (name: string | null) =>
   name ? mockDb.users.find((u) => u.Name.toLowerCase() === name.toLowerCase()) : undefined;
 const findX509 = (alias: string | null) =>
@@ -110,14 +113,13 @@ export const securityHandlers = [
 
   route('post', '/v2/security/user', SECURE, async ({ request, account }) => {
     const body = await jsonBody<{
-      User?: Record<string, unknown> & { Name?: string };
+      User?: Record<string, unknown>;
       Password?: string;
-      Name?: string;
     }>(request);
-    const name = String(body.User?.Name ?? body.Name ?? new URL(request.url).searchParams.get('name') ?? '');
-    if (!name) return badRequest('User.Name is required');
+    const name = requireParam(request, 'name');
+    if (!name) return badRequest('name is required');
     if (!body.Password) return badRequest('Password is required');
-    if (findUser(name)) return fail(400, `User ${name} already exists`);
+    if (findUser(name)) return fail(500, `ERROR #837: User ${name} already exists`);
     const u = body.User ?? {};
     mockDb.users.push({
       Name: name,
@@ -251,7 +253,7 @@ export const securityHandlers = [
     ok(filterRows(mockDb.resources as unknown as Record<string, unknown>[], request)),
   ),
   route('get', '/v2/security/resource', SECURE, ({ request }) => {
-    const r = mockDb.resources.find((x) => x.Name === requireParam(request, 'name'));
+    const r = named(mockDb.resources, requireParam(request, 'name'));
     return r
       ? ok({ Description: r.Description, PublicPermission: r.PublicPermission })
       : notFound('Resource');
@@ -260,7 +262,7 @@ export const securityHandlers = [
     const name = requireParam(request, 'name');
     if (!name) return badRequest('Missing name');
     const body = await jsonBody<{ Description?: string; PublicPermission?: string | null }>(request);
-    const existing = mockDb.resources.find((x) => x.Name === name);
+    const existing = named(mockDb.resources, name);
     // As IRIS 2026.2: no public permission is refused, "" and null with no message at all
     // (docs/verification/2026-09-27-irishealth-2026.2/writes.json).
     if ('PublicPermission' in body && !body.PublicPermission) return fail(400, '', []);
@@ -286,7 +288,7 @@ export const securityHandlers = [
     return created({}, [`Resource ${name} created`]);
   }),
   route('delete', '/v2/security/resource', SECURE, ({ request, account }) => {
-    const r = mockDb.resources.find((x) => x.Name === requireParam(request, 'name'));
+    const r = named(mockDb.resources, requireParam(request, 'name'));
     if (!r) return notFound('Resource');
     if (!r.AllowDelete) return fail(400, `System resource ${r.Name} cannot be deleted`);
     mockDb.resources = mockDb.resources.filter((x) => x !== r);
@@ -313,7 +315,7 @@ export const securityHandlers = [
     ),
   ),
   route('get', '/v2/security/service', SECURE, ({ request }) => {
-    const s = mockDb.services.find((x) => x.Name === requireParam(request, 'name'));
+    const s = named(mockDb.services, requireParam(request, 'name'));
     return s
       ? ok({
           AutheEnabled: s.AutheEnabled,
@@ -324,7 +326,7 @@ export const securityHandlers = [
       : notFound('Service');
   }),
   route('put', '/v2/security/service', SECURE, async ({ request, account }) => {
-    const s = mockDb.services.find((x) => x.Name === requireParam(request, 'name'));
+    const s = named(mockDb.services, requireParam(request, 'name'));
     if (!s) return notFound('Service');
     const body = await jsonBody<{
       Enabled?: boolean;
@@ -333,7 +335,7 @@ export const securityHandlers = [
       ClientSystems?: string[];
     }>(request);
     if (body.Enabled !== undefined) s.Enabled = !!body.Enabled;
-    if (body.Description !== undefined) s.Description = body.Description;
+    // A Description is taken with a 200 and not kept, as by IRIS 2026.2.
     if (body.AutheEnabled !== undefined) s.AutheEnabled = body.AutheEnabled;
     if (body.ClientSystems !== undefined) s.ClientSystems = body.ClientSystems;
     recordAudit(account, 'ServiceChange', `Service ${s.Name} modified`, Object.keys(body).join(', '));
@@ -504,7 +506,7 @@ export const securityHandlers = [
     ),
   ),
   route('get', '/v2/security/ssl-configuration', SECURE, ({ request }) => {
-    const s = mockDb.sslConfigs.find((x) => x.Name === requireParam(request, 'name'));
+    const s = named(mockDb.sslConfigs, requireParam(request, 'name'));
     if (!s) return notFound('SSL configuration');
     const { Name: _n, Type, ...rest } = s;
     return ok({
@@ -526,7 +528,7 @@ export const securityHandlers = [
     const name = requireParam(request, 'name');
     if (!name) return badRequest('Missing name');
     const body = await jsonBody<Record<string, unknown>>(request);
-    const existing = mockDb.sslConfigs.find((x) => x.Name === name);
+    const existing = named(mockDb.sslConfigs, name);
     const rec = {
       Name: name,
       Description: String(body.Description ?? existing?.Description ?? ''),
@@ -555,7 +557,7 @@ export const securityHandlers = [
       : created({}, [`SSL configuration ${name} created`]);
   }),
   route('delete', '/v2/security/ssl-configuration', SECURE, ({ request, account }) => {
-    const s = mockDb.sslConfigs.find((x) => x.Name === requireParam(request, 'name'));
+    const s = named(mockDb.sslConfigs, requireParam(request, 'name'));
     if (!s) return notFound('SSL configuration');
     if (s.Name.startsWith('%')) return fail(400, 'System SSL configurations cannot be deleted');
     mockDb.sslConfigs = mockDb.sslConfigs.filter((x) => x !== s);
@@ -563,7 +565,7 @@ export const securityHandlers = [
     return ok({}, { summary: `SSL configuration ${s.Name} deleted` });
   }),
   route('post', '/v2/security/ssl-configuration/test', SECURE, async ({ request }) => {
-    const s = mockDb.sslConfigs.find((x) => x.Name === requireParam(request, 'name'));
+    const s = named(mockDb.sslConfigs, requireParam(request, 'name'));
     if (!s) return notFound('SSL configuration');
     const body = await jsonBody<{ Host?: string; Port?: number; host?: string; port?: number }>(request);
     const host = body.Host ?? body.host ?? 'localhost';

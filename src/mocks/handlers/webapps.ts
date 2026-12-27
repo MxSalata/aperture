@@ -25,8 +25,10 @@ const listShape = (w: WebAppRec) => ({
   DispatchClass: w.DispatchClass,
 });
 
+/** IRIS reads /csp/x, /csp/x/ and /CSP/X as one application. */
+const bare = (name: string) => name.toLowerCase().replace(/(.)\/$/, '$1');
 const find = (name: string | null) =>
-  name ? mockDb.webApps.find((w) => w.Name.toLowerCase() === name.toLowerCase()) : undefined;
+  name ? mockDb.webApps.find((w) => bare(w.Name) === bare(name)) : undefined;
 
 export const webAppHandlers = [
   route('get', '/v2/web-apps', SECURE, ({ request }) =>
