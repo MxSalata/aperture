@@ -305,6 +305,16 @@ function takeTokens(s: SessionState): TakenTokens | null {
 }
 
 /**
+ * What the instance answers, or null once a sign-out has waited ten seconds for it. An instance that
+ * hangs has confirmed nothing, and the browser would wait for minutes before it says so.
+ */
+function inTime<T>(answer: Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), 10_000)));
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Ends a session on its instance, after a refresh still under way, and says whether it has ended there.
  * IRIS 2026.2 takes the sign-out from any access token of the session, also one that expired while the
  * tab was idle, and ends both tokens; a 401 means that it no longer knows the session. So nothing is
@@ -312,16 +322,18 @@ function takeTokens(s: SessionState): TakenTokens | null {
  * before it is out: hence `keepalive`.
  */
 async function revoke(base: string, taken: TakenTokens): Promise<boolean> {
-  const { accessToken, refreshToken } = (await taken.next) ?? taken;
+  const { accessToken, refreshToken } = (taken.next && (await inTime(taken.next))) ?? taken;
   try {
-    const res = await fetch(`${base}/logout`, {
-      method: 'POST',
-      headers: { ...jsonHeaders(), Authorization: `Bearer ${accessToken}` },
-      credentials: 'omit',
-      keepalive: true,
-      body: JSON.stringify({ refresh_token: refreshToken }),
-    });
-    return res.ok || res.status === 401;
+    const res = await inTime(
+      fetch(`${base}/logout`, {
+        method: 'POST',
+        headers: { ...jsonHeaders(), Authorization: `Bearer ${accessToken}` },
+        credentials: 'omit',
+        keepalive: true,
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      }),
+    );
+    return !!res && (res.ok || res.status === 401);
   } catch {
     return false;
   }

@@ -115,8 +115,8 @@ login(auth = auto)
   - a sign-out takes effect in the tab at once and then tells the instance, after a refresh still under
     way. It needs no fresh token: IRIS takes it from any access token of the session, also an expired or
     a replaced one, and ends both tokens; a `401` means that it no longer knows the session
-    (`e2e/live/sign-out.spec.ts`). When the instance does not answer, the login page says so, and that
-    the session there ends when its tokens expire.
+    (`e2e/live/sign-out.spec.ts`). When the instance does not answer within ten seconds, the login page
+    says so, and that the session there ends when its tokens expire.
   If the refresh fails the session ends with a reason that the login page shows.
 - **Basic.** Credentials are sent on every request. Because the browser would otherwise show its
   native login dialog on a `401` with `WWW-Authenticate: Basic`, nginx strips that header
@@ -277,8 +277,13 @@ same-origin deployments export a usable URL. The password never leaves the brows
 builders pass a body through `redactDeep` first; while the body typed in the Explorer is not valid
 JSON there is no request, since a secret in it cannot be told from the rest. A description comes from
 the instance, so its text is taken as text: exactly one slash leads a path (`@other.host/x` after the
-base URL would send the password elsewhere), white space and control characters in it are encoded, and a
-comment stays on its line. This is Ideas Portal idea DPI-I-813 done in the
+base URL would send the password elsewhere), a segment with `..` in it is dropped, in any encoding (it
+would lead to another instance behind the same proxy, and nginx decodes `..%2F` first; `curl` gets `-g`,
+or it would make `..` of `{..}` itself), white space and control characters are encoded, and a comment
+stays on its line. `{{` is encoded wherever a description brings it, because the other tools fill in what
+they find there: `{{password}}`, or with `{{$processEnv HOME}}` a variable of the computer. The user name
+comes from the instance too (`/info`), so it stays on its line and brings no `{{`; in a `.http` file its
+backslashes are doubled, since the REST Client reads `\n` in a variable as a line break. This is Ideas Portal idea DPI-I-813 done in the
 portal; the REST services drawer and the Explorer (page header, and one section per operation)
 are its screens.
 
@@ -587,7 +592,8 @@ writes the whole API or a group as a Postman collection or a `.http` file (§2.7
 Three rules sit at the render boundary rather than in individual screens:
 
 - **Secrets never become UI content.** `lib/redact.ts` replaces string values under a secret key
-  (`Password`, `ClientSecret`, `PrivateKeyPassword`, `InitialAccessToken`, `KeyValueSecret`, …)
+  (`Password`, `ClientSecret`, `PrivateKeyPassword`, `InitialAccessToken`, `KeyValueSecret`, …, and
+  what developers call it in a production's settings: `AuthToken`, `AccessKey`, `Pwd`, `ProxyAuthorization`)
   with a placeholder. `JsonViewer` applies it before the text exists (so the clipboard never holds a
   secret, and a badge says how many values were hidden), `objectToItems` applies it to every detail
   page and the Explorer's field view, `DataTable` applies it to CSV export and `reviewChanges`
@@ -597,8 +603,8 @@ Three rules sit at the render boundary rather than in individual screens:
   name/value list (process variables, the settings of a production's host) a secret `Name` hides its
   `Value` and `DefaultValue`, in a CSV export too. Configuration keys that
   merely mention a secret word (`PasswordNeverExpires`, `PrivateKeyFile`, `AccessTokenInterval`,
-  `…_signed_response_alg`) pass through; the rule is unit-tested against the specification's
-  vocabulary.
+  `…_signed_response_alg`) pass through; the rule is unit-tested against the vocabulary of the
+  specification and of the 915 settings IRIS for Health 2026.2 has for its own hosts and adapters.
 - **A change is only as real as the read-back.** After a task suspend or resume the detail page
   re-reads `/v2/task/info` and says when IRIS still reports the previous state; the task list is no
   witness, since it reports every task as active (see `lib/quirks.ts`, `task-list-suspended-false`). The Activity screen can match a security write to the

@@ -122,7 +122,7 @@ test.describe('Aperture (demo mode)', () => {
     await expect(page.getByText('HTTP 200')).toBeVisible();
     // The same request for the tools outside the browser, generated from the document.
     await page.getByRole('button', { name: 'Request for curl, VS Code and Postman' }).click();
-    await expect(page.getByText("curl -u '_SYSTEM'")).toBeVisible();
+    await expect(page.getByText("curl -g -u '_SYSTEM'")).toBeVisible();
     await page.getByRole('tab', { name: /\.http/ }).click();
     await expect(page.getByText('GET {{baseUrl}}/api/admin/v2/wqm-categories HTTP/1.1')).toBeVisible();
     const download = page.waitForEvent('download');

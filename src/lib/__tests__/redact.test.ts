@@ -29,6 +29,41 @@ describe('isSecretKey', () => {
       expect(isSecretKey(k), k).toBe(true);
   });
 
+  it('matches what a developer calls a secret in a setting of a production host', () => {
+    for (const k of [
+      'AuthToken',
+      'BearerToken',
+      'SessionToken',
+      'Token',
+      'AccessKey',
+      'AWSAccessKey',
+      'AccountKey',
+      'SharedKey',
+      'SigningKey',
+      'EncryptionKey',
+      'AuthKey',
+      'SubscriptionKey',
+      'AuthTokenValue',
+      'Pwd',
+      'FTPPwd',
+      'db_pwd',
+    ])
+      expect(isSecretKey(k), k).toBe(true);
+  });
+
+  it("hides of the settings of InterSystems' own hosts and adapters what is a secret, and no more", () => {
+    // Of the 915 settings IRIS for Health 2026.2 comes with, the ones that sound like a secret.
+    const settings = [
+      ['WSSecurityPassword', 'ProxyAuthorization', 'PresignedUrl'],
+      ['CredentialsFile', 'IncludeRequestKeyInHTTPHeader', 'InvalidTokenLogging', 'KeyFieldName'],
+      ['KeyStoreCredentials', 'KeyStoreLocation', 'OAuth2AccessTokenPlacement', 'OAuth2JWTSubject'],
+      ['PasswordPrompt', 'PrivateKeyCredentials', 'ProviderCredentialsFile'],
+      ['RequireValidSAMLToken', 'SASLPrivateKeyFile', 'SFTPPassphraseCredentials', 'UsePassphrase'],
+      ['UserNameToken', 'X509CertificateSign'],
+    ];
+    expect(settings.flat().filter(isSecretKey)).toEqual(settings[0]);
+  });
+
   it('leaves configuration keys that merely mention a secret word', () => {
     for (const k of [
       'PasswordNeverExpires',
@@ -47,6 +82,15 @@ describe('isSecretKey', () => {
       'access_token_signed_response_alg',
       'id_token_encrypted_response_enc',
       'access_token_encryption_alg_values_supported',
+      // Which key or account it is, and where a token comes from
+      'AccessKeyId',
+      'EncryptionKeyID',
+      'DBEncDefaultKeyID',
+      'PublicKey',
+      'SearchKey',
+      'Credentials',
+      'AuthTokenURL',
+      'PwdFile',
     ])
       expect(isSecretKey(k), k).toBe(false);
   });

@@ -125,12 +125,54 @@ function queryString(params: RequestParam[], encode: (s: string) => string): str
 }
 
 /**
+ * Whether a segment is "." or "..", or has one beside a slash or a backslash, in any encoding: a client
+ * takes the segment before it away with it, and so does a proxy that decodes a path before it looks where
+ * that leads (nginx does: "..%2Firis-a"). Some servers leave out what follows a semicolon first.
+ */
+function leadsOut(segment: string): boolean {
+  let text = segment;
+  for (let before = ''; text !== before;) {
+    before = text;
+    text = text.replace(/%(25|2e|2f|5c)/gi, (code) => decodeURIComponent(code));
+  }
+  return text.split(/[/\\]/).some((part) => /^\.{1,2}(;|$)/.test(part));
+}
+
+/**
  * A description's path as it is written after the base URL. One slash leads it, so that it cannot go on
- * with the host: "@other.host/x" would send the request, and the password with it, somewhere else. White
- * space and control characters are encoded, so that it ends neither its line nor the URL.
+ * with the host: "@other.host/x" would send the request, and the password with it, somewhere else. No
+ * segment leads out of the base URL's own path, to another instance behind the same proxy. White space,
+ * control characters and backslashes are encoded, so that it ends neither its line nor the URL, and so is
+ * "{{" (see `withoutVariables`).
  */
 function pathOnInstance(r: GeneratedRequest): string {
-  return `/${r.path.replace(/^[/\\]+/, '')}`.replace(/[\s\p{Cc}]/gu, encodeURIComponent);
+  const segments = r.path
+    .replace(/[\s\p{Cc}\\]|\{\{/gu, encodeURIComponent)
+    .split('/')
+    .filter((s) => !leadsOut(s));
+  return `/${segments.join('/').replace(/^(\/|%5C)+/, '')}`;
+}
+
+/**
+ * Postman, the REST Client extension and the JetBrains client put a value wherever a request says
+ * {{name}}: @password, or with {{$processEnv NAME}} a variable of the computer it is sent from. The
+ * requests here say so on purpose for the address and the account; what comes from a description must
+ * not. JSON has "{{" only inside its texts, where the escape means the same.
+ */
+const withoutVariables = {
+  url: (text: string) => text.replaceAll('{{', '%7B%7B'),
+  json: (text: string) => text.replaceAll('{{', '{\\u007b'),
+};
+
+/**
+ * The account's name. The instance says what it is, so it is taken as text like a description: one line,
+ * no control character, and no {{name}} for the other tool to fill in.
+ */
+function accountName(target: Pick<ExportTarget, 'username'>): string {
+  return target.username
+    .replace(/[\s\p{Cc}]+/gu, ' ')
+    .trim()
+    .replace(/\{{2,}/g, '{');
 }
 
 function generatedBy(target: ExportTarget): string {
@@ -144,14 +186,15 @@ function itemDescription(r: GeneratedRequest): string {
 
 function postmanItem(r: GeneratedRequest): PostmanItem {
   // Postman's own OpenAPI importer writes path parameters as `:name` with a variable each.
-  const path = pathOnInstance(r)
+  const pathname = pathOnInstance(r);
+  const path = pathname
     .slice(1)
     .split('/')
     .map((s) => s.replace(/^\{([^}]+)\}$/, ':$1'));
-  const variables = pathParamsOf(r.path);
+  const variables = pathParamsOf(pathname);
   const query = r.query.map((p) => ({
-    key: p.name,
-    value: p.value,
+    key: withoutVariables.url(p.name),
+    value: withoutVariables.url(p.value),
     ...(p.description ? { description: p.description } : {}),
     ...(p.value === '' && !p.required ? { disabled: true } : {}),
   }));
@@ -165,7 +208,7 @@ function postmanItem(r: GeneratedRequest): PostmanItem {
         ...(r.body !== undefined ? [{ key: 'Content-Type', value: 'application/json' }] : []),
       ],
       url: {
-        raw: `{{baseUrl}}/${path.join('/')}${queryString(sent(r), (s) => s)}`,
+        raw: `{{baseUrl}}/${path.join('/')}${queryString(sent(r), withoutVariables.url)}`,
         host: ['{{baseUrl}}'],
         path,
         ...(query.length ? { query } : {}),
@@ -173,7 +216,13 @@ function postmanItem(r: GeneratedRequest): PostmanItem {
       },
       ...(description ? { description } : {}),
       ...(r.body !== undefined
-        ? { body: { mode: 'raw' as const, raw: r.body, options: { raw: { language: 'json' as const } } } }
+        ? {
+            body: {
+              mode: 'raw' as const,
+              raw: withoutVariables.json(r.body),
+              options: { raw: { language: 'json' as const } },
+            },
+          }
         : {}),
     },
     response: [],
@@ -204,7 +253,7 @@ export function postmanCollection(target: ExportTarget, requests: GeneratedReque
     },
     variable: [
       { key: 'baseUrl', value: target.baseUrl },
-      { key: 'username', value: target.username },
+      { key: 'username', value: accountName(target) },
       { key: 'password', value: '', type: 'secret' },
     ],
     item: [...[...folders].map(([name, item]) => ({ name, item })), ...loose],
@@ -228,7 +277,8 @@ export function httpFile(target: ExportTarget, requests: GeneratedRequest[]): st
     '# Opens in VS Code (REST Client extension) and in JetBrains IDEs. Set @password before sending,',
     '# and keep the file out of version control once it holds one.',
     `@baseUrl = ${target.baseUrl}`,
-    `@username = ${target.username}`,
+    // The REST Client extension takes a backslash in a value for an escape: "\n" would be a line break again.
+    `@username = ${accountName(target).replaceAll('\\', '\\\\')}`,
     '@password =',
   );
   for (const r of requests) {
@@ -243,7 +293,7 @@ export function httpFile(target: ExportTarget, requests: GeneratedRequest[]): st
     );
     if (r.body !== undefined) out.push('Content-Type: application/json');
     out.push('Authorization: Basic {{username}} {{password}}');
-    if (r.body !== undefined) out.push('', r.body);
+    if (r.body !== undefined) out.push('', withoutVariables.json(r.body));
   }
   return `${out.join('\n')}\n`;
 }
@@ -254,9 +304,12 @@ const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 export const CURL_SHELL_NOTE =
   'Quoted for bash and zsh (macOS, Linux, WSL, Git Bash); in cmd.exe or Windows PowerShell, run it from Git Bash or WSL.';
 
-/** One curl command; `-u user` without a password makes curl ask for it. */
+/**
+ * One curl command; `-u user` without a password makes curl ask for it. With `-g` it takes braces and
+ * brackets in the URL as they are, where it would make "../iris-a" of "{..}/iris-a" itself.
+ */
 export function curlCommand(target: Pick<ExportTarget, 'baseUrl' | 'username'>, r: GeneratedRequest): string {
-  const parts = [`curl -u ${quote(target.username)}`, `-H 'Accept: application/json'`];
+  const parts = [`curl -g -u ${quote(accountName(target))}`, `-H 'Accept: application/json'`];
   if (r.method !== 'GET') parts.push(`-X ${r.method}`);
   if (r.body !== undefined)
     parts.push(`-H 'Content-Type: application/json'`, `--data-binary ${quote(r.body)}`);

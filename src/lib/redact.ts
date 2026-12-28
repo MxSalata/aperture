@@ -4,7 +4,10 @@
  * is applied at the render boundary (JsonViewer, KeyValueList, CSV export), so a screen
  * cannot forget it, and it is keyed on the property name because the SysAdmin API
  * returns secrets under a small, predictable vocabulary (`Password`, `ClientSecret`,
- * `PrivateKeyPassword`, `InitialAccessToken`, `KeyValueSecret`, …).
+ * `PrivateKeyPassword`, `InitialAccessToken`, `KeyValueSecret`, …). The settings of a
+ * production's hosts have whatever name their developer chose, so the words usual there
+ * count too (`AuthToken`, `AccessKey`, `Pwd`), as the last one of a name or before `Value`:
+ * `AccessKeyId` says which key it is.
  *
  * Only string values are hidden: booleans such as `ChangePassword`, numbers such as
  * `AccessTokenInterval` and paths such as `PrivateKeyFile` carry no secret material.
@@ -12,22 +15,26 @@
 export const REDACTED = '••••••••';
 
 const SECRET_KEY =
-  /(password|passwd|passphrase|secret|accesstoken|refreshtoken|idtoken|logintoken|csrftoken|authorizationkey|apikey|privatekey$|hotpkey)/i;
+  /(password|passwd|passphrase|secret|accesstoken|refreshtoken|idtoken|logintoken|csrftoken|authorizationkey|apikey|hotpkey)|(token|pwd|authorization|(private|access|account|shared|signing|encryption|auth|subscription)key)(value)?$/i;
 
 /** Keys that contain a secret word but describe configuration, not a value to protect. */
 const NOT_SECRET =
-  /(interval|timeout|page|class|file|type|neverexpires|isjwt|expires|length|len|enabled|allowed|required|policy|method|url|endpoint|display|alg|enc|supported)$/i;
+  /(interval|timeout|page|class|file|type|neverexpires|isjwt|expires|length|len|enabled|allowed|required|policy|method|url|endpoint|display|alg|enc|supported|credentials|logging|placement|prompt)$/i;
 
 /**
  * Whole keys that end in a secret word and are still settings: the OAuth 2.0 authorization
- * server's `ReturnRefreshToken` is a policy letter ("a" for always), not a token.
+ * server's `ReturnRefreshToken` is a policy letter ("a" for always), not a token, and the others
+ * are switches, and the name of a user, of the hosts and adapters IRIS comes with.
  */
-const SETTING_KEYS = /^(returnrefreshtoken)$/i;
+const SETTING_KEYS = /^(returnrefreshtoken|requirevalidsamltoken|usernametoken|usepassphrase)$/i;
+
+/** A whole key that names no secret and holds one: who has a presigned URL needs no sign-in. */
+const ALWAYS_SECRET = /^presignedurl$/i;
 
 export function isSecretKey(key: string): boolean {
   // OAuth and JWT payloads spell the same words in snake_case (`access_token`, `refresh_token`).
   const k = key.replace(/[_-]/g, '');
-  return SECRET_KEY.test(k) && !NOT_SECRET.test(k) && !SETTING_KEYS.test(k);
+  return ALWAYS_SECRET.test(k) || (SECRET_KEY.test(k) && !NOT_SECRET.test(k) && !SETTING_KEYS.test(k));
 }
 
 /** Redact one field: strings under a secret key become the placeholder; everything else passes. */

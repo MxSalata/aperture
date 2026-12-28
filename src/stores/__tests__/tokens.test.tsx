@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { render, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -150,6 +150,54 @@ describe('a sign-out the instance does not confirm', () => {
     await post('/logout', {}, useSession.getState().accessToken!);
     await signOut();
     expect(useSession.getState().endedReason).toBeNull();
+  });
+
+  describe('because it hangs', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    /** Never answers; says when it was asked, and with which token. */
+    const hang = (path: string) => {
+      let asked!: (bearer: string | null) => void;
+      const reached = new Promise<string | null>((r) => (asked = r));
+      server.use(
+        http.post(`${API}${path}`, ({ request }) => {
+          asked(request.headers.get('Authorization'));
+          return new Promise<never>(() => {});
+        }),
+      );
+      return reached;
+    };
+
+    it('is told of after ten seconds, not when the browser gives up', async () => {
+      await signIn();
+      const reached = hang('/logout');
+      await useSession.getState().logout();
+      await reached;
+      await vi.advanceTimersByTimeAsync(9_900);
+      expect(useSession.getState().endedReason).toBeNull();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(useSession.getState()).toMatchObject({ status: 'anonymous', endedReason: NOT_CONFIRMED });
+    });
+
+    it('sends the sign-out after ten seconds when a refresh under way hangs', async () => {
+      await signIn();
+      const { accessToken } = useSession.getState();
+      const refresh = hang('/refresh');
+      void useSession.getState().refresh();
+      await refresh;
+      const signOut = hang('/logout');
+      await useSession.getState().logout();
+      await vi.advanceTimersByTimeAsync(10_100);
+      // IRIS takes it from the pair before, too.
+      expect(await signOut).toBe(`Bearer ${accessToken}`);
+      expect(useSession.getState().endedReason).toBeNull();
+      await vi.advanceTimersByTimeAsync(10_100);
+      expect(useSession.getState().endedReason).toBe(NOT_CONFIRMED);
+    });
   });
 
   it('is not told to somebody who has signed in since', async () => {

@@ -32,6 +32,28 @@ describe('csv export', () => {
     expect(csvCell('  =1+1')).toBe("  '=1+1");
     expect(csvCell('\tplain')).toBe(`"'\tplain"`);
   });
+  it('neutralises a negative number at the start of a row when the next cell would go on from it', () => {
+    // Where a semicolon separates, a comma is the decimal sign: "-5,3+1" is one cell, and a formula.
+    const row = (...cells: unknown[]) => toCsv(['a'], [cells]).split('\r\n')[1];
+    expect(row(-5, '3+1')).toBe("'-5,3+1");
+    expect(row('-5', '3+1', 'x')).toBe("'-5,3+1,x");
+    expect(row(' -5', ' 3+1')).toBe("' -5, 3+1");
+    expect(row(-5, '*2')).toBe("'-5,*2");
+    expect(row(-5, 'e3+1')).toBe("'-5,e3+1");
+    expect(row(-5, '(1)')).toBe("'-5,(1)");
+    expect(row(-5, -3, '1+1')).toBe("'-5,-3,1+1");
+    expect(toCsv(['-5', '3+1'], [])).toContain("'-5,3+1");
+    // Numbers, words and nothing at all do not go on from it: it stays a number.
+    expect(row(-5)).toBe('-5');
+    expect(row(-5, 3)).toBe('-5,3');
+    expect(row(-5, -3)).toBe('-5,-3');
+    expect(row(-5, 3.5, '3+1')).toBe('-5,3.5,3+1');
+    expect(row(-5, 'jdoe', '3+1')).toBe('-5,jdoe,3+1');
+    expect(row(-5, null, '3+1')).toBe('-5,,3+1');
+    expect(row(-5, '3+1, x')).toBe('-5,"3+1, x"');
+    expect(row(-5, '=1+1')).toBe("-5,'=1+1");
+    expect(row(5, '3+1')).toBe('5,3+1');
+  });
   it('leaves what cannot start a formula as it is', () => {
     expect(csvCell('a=b; c - d')).toBe('"a=b; c - d"');
     expect(csvCell('5;-5; -2.5')).toBe('"5;-5; -2.5"');

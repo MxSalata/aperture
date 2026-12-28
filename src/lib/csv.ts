@@ -15,6 +15,12 @@ const FORMULA = /(^|[;\t\r\n])((?:[^\S\t\r\n]|")*)([=+\-@][^;\t\r\n]*)/g;
  * A leading "+" keeps its apostrophe, so "+48 22 …" is not turned into a bare number.
  */
 const NEGATIVE_NUMBER = /^-(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+/**
+ * What can go on from a negative number at the start of a row: "-5,3+1" is one cell, and a formula,
+ * where a semicolon separates and a comma is the decimal sign. Words cannot, a quote cannot, and after
+ * another unsigned number comes a second comma, which cannot either.
+ */
+const GOES_ON = /^(?!\d+(\.\d+)?$)([^\s\p{L}"'_]|e[\d+-])/iu;
 /** UTF-8 byte-order mark, so spreadsheets read accented text correctly. */
 const BOM = String.fromCharCode(0xfeff);
 
@@ -34,8 +40,15 @@ export function csvCell(value: unknown): string {
   return /[",;\t\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+function csvRow(values: unknown[]): string {
+  const cells = values.map(csvCell);
+  const isNegative = (cell: string) => NEGATIVE_NUMBER.test(cell.trim());
+  const next = cells.find((cell) => !isNegative(cell));
+  if (next !== cells[0] && GOES_ON.test(next?.trim() ?? '')) cells[0] = `'${cells[0]}`;
+  return cells.join(',');
+}
+
 /** Header row plus data rows; a UTF-8 byte-order mark makes spreadsheets read accents correctly. */
 export function toCsv(headers: string[], rows: unknown[][]): string {
-  const lines = [headers.map(csvCell).join(','), ...rows.map((r) => r.map(csvCell).join(','))];
-  return BOM + lines.join('\r\n') + '\r\n';
+  return BOM + [headers, ...rows].map((row) => `${csvRow(row)}\r\n`).join('');
 }
