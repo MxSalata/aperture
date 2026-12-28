@@ -262,15 +262,17 @@ jobs:
         run: docker compose --progress plain build iris
       - name: Start IRIS
         run: docker compose up -d --no-build iris
+      # Healthy means that apply-password.sh is done too: before that, the web gateway restarts once.
       - name: Wait for the SysAdmin API
         run: |
-          code=
+          code= health=
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -u "_SYSTEM:$IRIS_PASSWORD" http://localhost:52773/api/admin/info || true)
-            if [ "$code" = "200" ]; then echo "API up after $((i*5))s"; exit 0; fi
+            health=$(docker inspect --format '{{.State.Health.Status}}' aperture-iris 2>/dev/null || true)
+            if [ "$code $health" = "200 healthy" ]; then echo "API up after $((i*5))s"; exit 0; fi
             sleep 5
           done
-          echo "SysAdmin API did not come up (last HTTP status: '$code')"
+          echo "SysAdmin API did not come up (last HTTP status: '$code', container: '$health')"
           docker compose ps -a
           docker inspect --format 'state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}' aperture-iris || true
           docker logs aperture-iris 2>&1 | tail -150 || true

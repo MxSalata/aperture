@@ -333,6 +333,55 @@ describe('at a sign-out', () => {
   });
 });
 
+describe('a session that ends by itself', () => {
+  const EXPIRED = 'Your session expired. Please sign in again.';
+  /** IRIS no longer knows the session: it refuses the next request, and the refresh too. */
+  const end = async () => {
+    server.use(
+      http.get(`${A}/api/admin/v2/namespaces`, unauthorized),
+      http.post(`${A}/api/admin/refresh`, unauthorized),
+    );
+    await outcome(result(api().GET('/v2/namespaces')));
+    expect(useSession.getState().status).toBe('anonymous');
+  };
+
+  it.each(requests.filter(([name]) => name.startsWith('a change')))(
+    'names %s that was under way: nobody learns what came of it',
+    async (_name, path, send) => {
+      await toA();
+      const held = hold(() => HttpResponse.json({ result: {} }));
+      server.use(http.post(`${A}${path}`, held.resolver));
+      const change = outcome(send());
+      await held.reached;
+      await end();
+      const { endedReason } = useSession.getState();
+      expect(endedReason).toBe(
+        `${EXPIRED} A change was still under way: POST ${path}. It may have taken effect or not: look at what it was to change, or in the audit log, before you send it again.`,
+      );
+      held.release();
+      expect(await change).toBe('SignedOutError');
+    },
+  );
+
+  it('says nothing of a read, of a change that has been answered, or of the one that was refused', async () => {
+    await toA();
+    server.use(http.post(`${A}/api/admin/v2/journal/switch-file`, () => HttpResponse.json({ result: {} })));
+    await call(api().POST('/v2/journal/switch-file'), 'POST');
+    const read = hold(() => HttpResponse.json({ result: [] }));
+    server.use(http.get(`${A}/api/admin/v2/databases`, read.resolver));
+    const reading = outcome(result(api().GET('/v2/databases')));
+    await read.reached;
+    server.use(
+      http.post(`${A}/api/admin/v2/journal/switch-file`, unauthorized),
+      http.post(`${A}/api/admin/refresh`, unauthorized),
+    );
+    await outcome(call(api().POST('/v2/journal/switch-file'), 'POST'));
+    expect(useSession.getState().endedReason).toBe(EXPIRED);
+    read.release();
+    await reading;
+  });
+});
+
 describe('the next session', () => {
   it('does not wait for a refresh of the one before', async () => {
     await toA();

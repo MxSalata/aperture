@@ -26,12 +26,17 @@ export interface SignIn {
    * it ends; a GET may, and a POST only when its caller knows that it changes nothing.
    */
   fetch(request: Request | string, init?: RequestInit, read?: boolean): Promise<Response>;
+  /** Notes a change that is sent without `fetch`. Call what it returns once the answer is in. */
+  sending(method: string, url: string): () => void;
+  /** The changes on their way, as "POST /api/…": when it ends now, nobody learns what came of them. */
+  readonly unanswered: string[];
   /** Aborted when it ends: for a read that is sent elsewhere. */
   readonly signal: AbortSignal;
 }
 
 function create(): SignIn & { end(reason?: string): void } {
   const ending = new AbortController();
+  const changes = new Set<{ name: string }>();
   let why: string | undefined;
   const { signal } = ending;
   const check = () => {
@@ -51,18 +56,28 @@ function create(): SignIn & { end(reason?: string): void } {
         (error: unknown) => settle(() => reject(error as Error)),
       );
     });
+  const sending = (method: string, url: string) => {
+    const change = { name: `${method} ${new URL(url, 'http://placeholder.local').pathname}` };
+    changes.add(change);
+    return () => void changes.delete(change);
+  };
   return {
     signal,
     get over() {
       return signal.aborted;
     },
+    get unanswered() {
+      return [...changes].map((c) => c.name);
+    },
+    sending,
     check,
     wait,
     fetch: async (request, init, read) => {
       check();
       const method = (init?.method ?? (request instanceof Request ? request.method : 'GET')).toUpperCase();
-      const mayBreakOff = read ?? (method === 'GET' || method === 'HEAD');
-      return wait(fetch(request, mayBreakOff ? { ...init, signal } : init));
+      if (read ?? (method === 'GET' || method === 'HEAD')) return wait(fetch(request, { ...init, signal }));
+      const answered = sending(method, typeof request === 'string' ? request : request.url);
+      return wait(fetch(request, init).finally(answered));
     },
     end: (reason) => {
       why ??= reason;

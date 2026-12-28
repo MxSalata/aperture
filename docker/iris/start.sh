@@ -4,12 +4,16 @@
 # command: in docker compose). With IRIS_PASSWORD set, apply-password.sh makes it the password of
 # the image's accounts once IRIS is up, at the container's first start (restarts keep the
 # passwords changed since); without it they keep the demonstration password SYS the image was
-# built with, and the log warns of it. .sys-password-in-force is that script's sign for the health
-# check that it could not switch SYS off; it speaks of one start only.
+# built with, and the log warns of it. .sys-password-in-force is the sign that makes the health check
+# fail: it stands from here until that script has done all of its work, so it stays when SYS may still
+# be in force and, though its name does not say so, when the Web Gateway does not answer.
 set -e
-rm -f /home/irisowner/aperture/.sys-password-in-force
+sign=/home/irisowner/aperture/.sys-password-in-force
 if [ -n "${IRIS_PASSWORD:-}" ]; then
+  touch "$sign" || true
+  export APERTURE_LOG="/proc/$$/fd/1" # the container's log: this process becomes iris-main
   exec /iris-main "$@" --after /home/irisowner/aperture/apply-password.sh
 fi
+rm -f "$sign"
 echo "Aperture image: WARNING: IRIS_PASSWORD is not set, so the accounts have the published password SYS unless it was changed in IRIS. Set one for anything but a try-out"
 exec /iris-main "$@"

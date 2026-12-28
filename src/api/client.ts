@@ -27,6 +27,8 @@ export const SILENT_HEADER = 'x-aperture-silent';
 interface Inflight {
   /** What it belongs to: neither it nor its answer outlives that. */
   signIn: SignIn;
+  /** Set for a change: takes it off the sign-in's list of unanswered ones. */
+  answered?: () => void;
   /** Buffered body for the one retry after a JWT refresh (JWT sessions only). */
   body?: string;
   startedAt: number;
@@ -180,6 +182,7 @@ const middleware: Middleware = {
       }
       signIn.check();
     }
+    if (!read && !entry.silent) entry.answered = signIn.sending(request.method, request.url);
     inflight.set(id, entry);
     // A read is broken off when the sign-in ends; a change that has been sent is not (stores/signIn.ts).
     return read ? new Request(request, { signal: signIn.signal }) : request;
@@ -188,6 +191,7 @@ const middleware: Middleware = {
   async onResponse({ request, response, id }) {
     const entry = inflight.get(id);
     inflight.delete(id);
+    entry?.answered?.();
     const signIn = entry?.signIn ?? currentSignIn();
     // The answer to a change that was under way at the sign-out: nobody is there to take it.
     signIn.check();
@@ -232,6 +236,7 @@ const middleware: Middleware = {
     // Network failure: nothing to finalize, but the buffered body must not leak.
     const entry = inflight.get(id);
     inflight.delete(id);
+    entry?.answered?.();
     // A read the sign-out broke off has not failed.
     if (entry?.signIn.over) return new SignedOutError();
   },

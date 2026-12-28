@@ -30,7 +30,7 @@ services:
     ports:
       - '${APERTURE_BIND:-127.0.0.1}:52773:52773'
       - '${APERTURE_BIND:-127.0.0.1}:1972:1972'
-    # Unhealthy too when IRIS refused IRIS_PASSWORD and the published password SYS could not be switched off.
+    # Unhealthy too when the published password SYS could not be switched off, or the web gateway does not answer.
     healthcheck:
       test:
         [

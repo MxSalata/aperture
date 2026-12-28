@@ -145,7 +145,8 @@ login(auth = auto)
   into B's history, activity, jobs or reachability, drops the password B typed, or signs B out.
   - A read under way (a GET, an SQL query, a search sent as POST) is aborted. A change is left to
     finish, because breaking it off could leave it half done on the instance; only its answer is
-    dropped. A change that was still waiting for a new token is not sent.
+    dropped. After a session that ended by itself, the login page names such a change: nobody learns any
+    more what came of it. A change that was still waiting for a new token is not sent.
   - Between two sessions nothing is sent at all: the next sign-in comes into force once the instance
     has accepted it. That also stops a run of several changes that goes on after a failed step.
 
@@ -651,7 +652,7 @@ authentication, resource `%Admin_Operate`), and invokes `Aperture.Installer`
 (`ipm/cls/Aperture/Installer.cls`), whose Embedded Python `Configure` sets `Enabled=1`, adds
 password authentication to `AutheEnabled` (bit 32) and sets `JWTAuthEnabled=1` on `/api/admin`
 through `Security.Applications`; its `Doctor` prints a readiness report that includes the log
-reader and the files it can read. The Docker image (`docker/iris/Dockerfile`, the official Community image pinned by digest, plus the package manager pinned by version and SHA-256) signs in with the documented demonstration password SYS until a container sets `IRIS_PASSWORD`, which `docker/iris/start.sh` applies at the container's first start (to the accounts the build gave SYS, so a restart keeps passwords changed since; an account that refuses it and still takes SYS gets a random password, and the health check fails if SYS could not be switched off), and runs that same package with
+reader and the files it can read. The Docker image (`docker/iris/Dockerfile`, the official Community image pinned by digest, plus the package manager pinned by version and SHA-256) signs in with the documented demonstration password SYS until a container sets `IRIS_PASSWORD`, which `docker/iris/start.sh` applies at the container's first start (to the accounts the build gave SYS, so a restart keeps passwords changed since; an account that refuses it and still takes SYS gets a random password, and so does `CSPSystem`, the account of the container's own Web Gateway, which the script then asks whether it still gets through to IRIS, and, where IRIS's terminal asks for a password and so tells the script nothing, whether SYS still works; the health check fails until that is done, and goes on failing if SYS could not be switched off or the gateway does not answer), and runs that same package with
 `zpm "load"` at build time (`docker/iris/init.script`), so a `docker compose -f docker-compose.build.yml build` is also an
 install test of the IPM package.
 

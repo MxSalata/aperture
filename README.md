@@ -128,7 +128,7 @@ One container: the official IRIS Community 2026.2 image with Aperture installed 
 docker run -d --name aperture -p 127.0.0.1:52773:52773 ghcr.io/mxsalata/aperture
 ```
 
-Then open http://localhost:52773/aperture/index.html and sign in as `_SYSTEM` (or `SuperUser`) with `SYS`, the image's demonstration password. For anything but a try-out, give the container a password of its own with `-e IRIS_PASSWORD=...`: it becomes the password of the accounts people sign in with (`_SYSTEM`, `SuperUser`, `Admin` and the others that are enabled) at the container's first start, and a restart keeps any password changed in IRIS since. IRIS's rules apply: by default 3 to 255 letters, digits and punctuation. When IRIS refuses it, `SYS` does not stay in force: the accounts get a random password that nobody knows, the log says so (`docker logs aperture`), and a container started with a valid password sets it. `CSPSystem`, which holds no role and which only the Web Gateway inside the container signs in with, gets a random password instead of `SYS`. (A Web Gateway of your own needs an account of its own, with a password you set in IRIS.) To keep it running with a password of its own, use [Docker Compose](https://github.com/MxSalata/aperture#docker-compose).
+Then open http://localhost:52773/aperture/index.html and sign in as `_SYSTEM` (or `SuperUser`) with `SYS`, the image's demonstration password. For anything but a try-out, give the container a password of its own with `-e IRIS_PASSWORD=...`: it becomes the password of the accounts people sign in with (`_SYSTEM`, `SuperUser`, `Admin` and the others that are enabled) at the container's first start, and a restart keeps any password changed in IRIS since. IRIS's rules apply: by default 3 to 255 letters, digits and punctuation. When IRIS refuses it, `SYS` does not stay in force: the accounts get a random password that nobody knows, the log says so (`docker logs aperture`), and a container started with a valid password sets it. `CSPSystem`, which holds no role and which only the Web Gateway inside the container signs in with, gets a random password instead of `SYS`; should the gateway not answer after that, the log says so and the container is unhealthy. (A Web Gateway of your own needs an account of its own, with a password you set in IRIS.) To keep it running with a password of its own, use [Docker Compose](https://github.com/MxSalata/aperture#docker-compose).
 
 CI publishes the image only after checking it against the SysAdmin API: with a password set at start, across a restart, and with the demonstration password. `latest` and an immutable `main-<sha>` tag come from `main` (the version's tag once, when it is new), `edge` from a feature branch.
 
@@ -197,7 +197,7 @@ services:
     ports:
       - '${APERTURE_BIND:-127.0.0.1}:52773:52773'
       - '${APERTURE_BIND:-127.0.0.1}:1972:1972'
-    # Unhealthy too when IRIS refused IRIS_PASSWORD and the published password SYS could not be switched off.
+    # Unhealthy too when the published password SYS could not be switched off, or the web gateway does not answer.
     healthcheck:
       test:
         [

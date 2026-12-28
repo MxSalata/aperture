@@ -246,6 +246,18 @@ export const NOT_CONFIRMED =
   'Signed out of this tab, but the instance did not confirm it. The session there ends by itself when its tokens expire, by default within 15 minutes.';
 
 /**
+ * Why a session ended by itself, and the changes that were still under way then: their answers are
+ * dropped with it (`stores/signIn.ts`), so this is the last that is said of them.
+ */
+function endedWith(reason: string, changes: string[]): string {
+  if (!changes.length) return reason;
+  const list = [...new Set(changes)].join(', ');
+  return changes.length === 1
+    ? `${reason} A change was still under way: ${list}. It may have taken effect or not: look at what it was to change, or in the audit log, before you send it again.`
+    : `${reason} Changes were still under way: ${list}. They may have taken effect or not: look at what they were to change, or in the audit log, before you send them again.`;
+}
+
+/**
  * Whether the access token expires within the next 20 seconds: time to refresh it, so that no request
  * goes out with a token that dies on the way.
  */
@@ -508,9 +520,10 @@ export const useSession = create<SessionState>()(
       logout: async (opts) => {
         const s = get();
         const taken = takeTokens(s);
+        const endedReason = opts?.reason ? endedWith(opts.reason, currentSignIn().unanswered) : null;
         // Here first, and in one go: nothing that still runs may see half a sign-out.
         endSignIn(opts?.reason);
-        set({ ...anonymous, endedReason: opts?.reason ?? null });
+        set({ ...anonymous, endedReason });
         releaseSession();
         // Everything cached belongs to the user/instance that just ended.
         resetInstanceState();
