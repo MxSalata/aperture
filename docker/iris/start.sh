@@ -9,6 +9,11 @@
 # be in force and, though its name does not say so, when the Web Gateway does not answer.
 set -e
 sign=/home/irisowner/aperture/.sys-password-in-force
+# A container that was killed (a power cut, docker kill) leaves the number of its web server's process behind. IRIS
+# ends the process with that number before it starts the web server, and in the new container that can be one of its
+# own: its superserver, without which the portal does not open until the next restart. No web server runs yet, so the
+# number means nothing here.
+rm -f "${ISC_DATA_DIRECTORY:-/usr/irissys}/httpd/logs/httpd.pid" || true
 if [ -n "${IRIS_PASSWORD:-}" ]; then
   touch "$sign" || true
   export APERTURE_LOG="/proc/$$/fd/1" # the container's log: this process becomes iris-main

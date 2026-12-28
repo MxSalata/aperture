@@ -48,6 +48,9 @@
   the gateway is not asked then.
 - A start cannot change the password where IRIS's terminal asks for one, or where the gateway's `CSP.ini` is mounted
   read-only. If `SYS` still works for `CSPSystem` then, the log says so and the container is unhealthy.
+- After a container was killed, by a power cut for example, its next start could leave the portal closed until another
+  restart: IRIS ended the process that now had the number of the old web server, which could be the one that takes
+  connections. The container removes that number before IRIS starts.
 
 **Dependencies**
 

@@ -44,6 +44,7 @@ trap 'cleanup; rm -f "$own_ini"' EXIT
 cleanup
 
 start() { # PASSWORD, the line of the log to wait for, then more options for docker run
+  # The container before is killed, as by a power cut: every start here has to cope with what that leaves behind.
   docker rm -f "$name" >/dev/null 2>&1 || true
   IRIS_PASSWORD="$1" docker run -d --name "$name" -p "127.0.0.1:$port:52773" -v "$volume:/durable" \
     -e ISC_DATA_DIRECTORY=/durable/iris -e IRIS_PASSWORD "${@:3}" "$image" --check-caps false --ISCAgent false >/dev/null
