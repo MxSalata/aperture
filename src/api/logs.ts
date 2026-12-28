@@ -1,5 +1,6 @@
 import { useSession } from '@/stores/session';
 import { useMgmntAuth } from '@/stores/mgmntAuth';
+import { currentSignIn } from '@/stores/signIn';
 import { ApiError } from '@/lib/errors';
 import { mgmntCredentials } from './mgmnt';
 import { canUse } from './privileges';
@@ -72,6 +73,8 @@ export const LOG_READER_ESCALATED =
  * answered here without a request.
  */
 export async function logsRequest<T>(path: string, method: 'GET' | 'POST' = 'GET'): Promise<T> {
+  const signIn = currentSignIn();
+  signIn.check();
   const { baseUrl, info } = useSession.getState();
   const url = `${baseUrl.replace(/\/+$/, '')}${LOGS_PREFIX}${path}`;
   if (!canUse(info, ['%Admin_Operate:U']))
@@ -83,17 +86,19 @@ export async function logsRequest<T>(path: string, method: 'GET' | 'POST' = 'GET
   if (credentials) headers.Authorization = `Basic ${credentials}`;
   let res: Response;
   try {
-    res = await fetch(url, { method, headers, credentials: 'omit' });
+    res = await signIn.fetch(url, { method, headers, credentials: 'omit' });
   } catch (e) {
+    signIn.check();
     throw new ApiError({ status: 0, url, summary: e instanceof Error ? e.message : 'Network error' });
   }
-  if (res.ok) return (await res.json()) as T;
+  if (res.ok) return (await signIn.wait(res.json())) as T;
   let message = '';
   try {
-    message = ((await res.json()) as { error?: string }).error ?? '';
+    message = ((await signIn.wait(res.json())) as { error?: string }).error ?? '';
   } catch {
     /* no JSON body: the web server's own 401, or an HTML error page */
   }
+  signIn.check();
   // A refused password is forgotten at once: sending it again would count toward the account's
   // invalid-login limit. In a session signed in with an escalation role, /info grants that role's
   // resources while the password signs in as the account alone, so a 401 may only mean the account

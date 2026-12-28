@@ -2,9 +2,11 @@ import { useSession } from '@/stores/session';
 import { useHealth } from '@/stores/health';
 import { useActivity } from '@/stores/activity';
 import { useReadOnly } from '@/stores/readOnly';
+import { currentSignIn } from '@/stores/signIn';
 import { ApiError, NotSentError, RefusedError, normalizeErrors, textFromBody } from '@/lib/errors';
 import { noteReachability } from './client';
 import { READ_ONLY_REFUSAL } from './readOnly';
+import { authorizationFor, renewedAuthorization } from './sessionAuth';
 
 /**
  * A call to another web application of the instance that takes this session's own credentials.
@@ -21,6 +23,9 @@ import { READ_ONLY_REFUSAL } from './readOnly';
  * which nothing retries) and the session goes on. Answers count for reachability as the SysAdmin
  * client's do, and a success that is not JSON (the SPA's own page, from a path no proxy sends to
  * IRIS) is an error, not an empty answer.
+ *
+ * It belongs to the sign-in it is made in (`stores/signIn.ts`): once that is over it is not sent, not
+ * sent again, and its late answer is dropped.
  *
  * A write (anything but GET, unless `read` says the POST only reads) is refused in a read-only tab
  * before it is sent, and recorded in the Activity screen with the server's answer, as the SysAdmin
@@ -47,38 +52,34 @@ export async function sessionFetch<T>(path: string, init: SessionFetchInit = {})
   const write = method !== 'GET' && method !== 'HEAD' && !init.read;
   if (write && useReadOnly.getState().readOnly) throw new NotSentError(READ_ONLY_REFUSAL, path.split('?')[0]);
   const startedAt = Date.now();
-  const session = useSession.getState();
-  if (
-    session.mode === 'jwt' &&
-    session.refreshToken &&
-    session.expiresAt &&
-    session.expiresAt - Date.now() < 20_000
-  ) {
-    await session.refresh();
-  }
+  const signIn = currentSignIn();
+  signIn.check();
   const url = `${useSession.getState().baseUrl.replace(/\/+$/, '')}${path}`;
   const body = init.body === undefined ? undefined : JSON.stringify(init.body);
   const send = (auth: string | null) =>
-    fetch(url, { method, headers: headersFor(auth, body !== undefined), body, credentials: 'omit' });
+    signIn.fetch(
+      url,
+      { method, headers: headersFor(auth, body !== undefined), body, credentials: 'omit' },
+      !write,
+    );
 
-  let sentWith = useSession.getState().authorizationHeader();
   let res: Response;
   let sessionOver = false;
   try {
-    res = await send(sentWith);
+    const auth = await authorizationFor(signIn);
+    res = await send(auth);
     if (res.status === 401 && useSession.getState().mode === 'jwt') {
-      const current = useSession.getState().authorizationHeader();
-      const retry = sentWith !== current ? true : await useSession.getState().refresh();
-      if (retry) {
-        sentWith = useSession.getState().authorizationHeader();
-        res = await send(sentWith);
-      } else sessionOver = useSession.getState().status === 'authenticated';
+      const renewed = await renewedAuthorization(signIn, auth);
+      if (renewed) res = await send(renewed);
+      else sessionOver = useSession.getState().status === 'authenticated';
     }
   } catch (e) {
+    signIn.check();
     const message = e instanceof Error ? e.message : 'Network error';
     useHealth.getState().markFail(message);
     throw new ApiError({ status: 0, url, method, summary: message });
   }
+  signIn.check();
   noteReachability(res.status);
   const pathname = new URL(url, 'http://x').pathname;
   if (sessionOver) {
@@ -94,7 +95,8 @@ export async function sessionFetch<T>(path: string, init: SessionFetchInit = {})
     });
   }
 
-  const text = await res.text();
+  const text = await signIn.wait(res.text());
+  signIn.check();
   let json: unknown;
   try {
     json = text ? JSON.parse(text) : undefined;

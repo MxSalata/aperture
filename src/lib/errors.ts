@@ -58,6 +58,17 @@ export class ApiError extends Error {
 }
 
 /**
+ * The session a request was made in has ended (`stores/signIn.ts`): it was not sent, or its answer
+ * was dropped. Nobody is waiting for it any more, so nothing retries it and no toast tells of it.
+ */
+export class SignedOutError extends ApiError {
+  constructor(reason = 'Signed out before the instance answered.') {
+    super({ status: 0, url: '', summary: reason });
+    this.name = 'SignedOutError';
+  }
+}
+
+/**
  * A 401 the client has already answered (with a refreshed token, or with the password of a Basic
  * session): another attempt would only rotate the session's tokens again, so nothing retries it.
  */

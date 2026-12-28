@@ -1,4 +1,5 @@
 import { Container } from '@mantine/core';
+import { modals } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
@@ -7,6 +8,7 @@ import { PageSkeleton } from '@/components/PageSkeleton';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { rejectsSession } from '@/lib/errors';
 import { claimSession, DUPLICATE_TAB_REASON } from '@/stores/sessionLock';
+import { currentSignIn } from '@/stores/signIn';
 
 /** A restored JWT session that another live tab already holds (this tab is a copy of it). */
 class CopiedTabError extends Error {}
@@ -30,7 +32,8 @@ export function RequireAuth() {
     enabled: status === 'authenticated',
     queryFn: async () => {
       const { mode, sessionKey } = useSession.getState();
-      if (mode === 'jwt' && sessionKey && (await claimSession(sessionKey)) === 'taken')
+      const signIn = currentSignIn();
+      if (mode === 'jwt' && sessionKey && (await signIn.wait(claimSession(sessionKey))) === 'taken')
         throw new CopiedTabError(DUPLICATE_TAB_REASON);
       return loadInfo();
     },
@@ -47,6 +50,11 @@ export function RequireAuth() {
       void logout({ reason: 'Your session is no longer valid. Please sign in again.', remote: false });
     }
   }, [validation.isError, validation.error, logout]);
+
+  // A confirmation still open asks about the session that has ended: it is not left for the next one.
+  useEffect(() => {
+    if (status !== 'authenticated') modals.closeAll();
+  }, [status]);
 
   if (status !== 'authenticated') {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;

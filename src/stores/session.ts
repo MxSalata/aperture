@@ -16,6 +16,7 @@ import { queryClient } from '@/query';
 import { forgetEndedTasks } from '@/api/endedTasks';
 import { setInstanceTimezone, setMeasuredOffset } from '@/lib/format';
 import { claimSession, newSessionKey, releaseSession } from './sessionLock';
+import { beginSignIn, confirmSignIn, currentSignIn, endSignIn, type SignIn } from './signIn';
 
 /**
  * Session store: who we are, on which instance, and how we authenticate.
@@ -70,6 +71,10 @@ export interface SessionState {
 
   login(args: LoginArgs): Promise<void>;
   refresh(): Promise<boolean>;
+  /**
+   * Signs out here at once and tells the instance afterwards, in the background. `remote: false`:
+   * the instance has already ended the session, or another tab still uses it.
+   */
   logout(opts?: { reason?: string; remote?: boolean }): Promise<void>;
   loadInfo(): Promise<Info>;
   authorizationHeader(): string | null;
@@ -236,7 +241,71 @@ function assertSupportedApi(info: Info, url: string): void {
 export const BASIC_NOT_KEPT =
   'Signed out by the reload: with Basic authentication the password is kept in memory only. JWT sessions (IRIS 2026.2) survive a reload.';
 
-let refreshInFlight: Promise<boolean> | null = null;
+/**
+ * Whether the access token expires within the next 20 seconds: time to refresh it, so that no request
+ * goes out with a token that dies on the way.
+ */
+export function tokenExpiresSoon(s: Pick<SessionState, 'mode' | 'refreshToken' | 'expiresAt'>): boolean {
+  return s.mode === 'jwt' && !!s.refreshToken && !!s.expiresAt && s.expiresAt - Date.now() < 20_000;
+}
+
+/**
+ * The next pair of tokens, or null. It is asked for outside the sign-in's own waits, because the
+ * instance rotates the pair whether or not anybody still waits: a sign-out needs the new one to
+ * revoke it.
+ */
+async function requestTokens(base: string, refreshToken: string): Promise<JwtTokens | null> {
+  try {
+    const res = await fetch(`${base}/refresh`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      credentials: 'omit',
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!res.ok) return null;
+    const tokens = tokensFromLoginBody(await readJson(res));
+    return tokens && { ...tokens, refreshToken: tokens.refreshToken ?? refreshToken };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The refresh under way. One at a time per session: IRIS revokes the whole session when a refresh
+ * token is used twice. And only for the session it belongs to: another one never waits for it.
+ */
+let refreshing: { of: SignIn; tokens: Promise<JwtTokens | null>; done: Promise<boolean> } | null = null;
+
+/** A session's tokens, taken out of the store before the next session moves in. */
+interface TakenTokens extends Pick<JwtTokens, 'accessToken' | 'refreshToken'> {
+  /** The pair a refresh still under way will bring. */
+  next?: Promise<JwtTokens | null>;
+}
+
+function takeTokens(s: SessionState): TakenTokens | null {
+  if (s.mode !== 'jwt' || !s.accessToken) return null;
+  const next = refreshing?.of === currentSignIn() ? refreshing.tokens : undefined;
+  return { accessToken: s.accessToken, refreshToken: s.refreshToken, next };
+}
+
+/**
+ * Ends a session on its instance (best effort), after a refresh still under way. Nobody waits for it, so
+ * the tab may be closed before it is out: hence `keepalive`.
+ */
+async function revoke(base: string, taken: TakenTokens): Promise<void> {
+  const { accessToken, refreshToken } = (await taken.next) ?? taken;
+  try {
+    await fetch(`${base}/logout`, {
+      method: 'POST',
+      headers: { ...jsonHeaders(), Authorization: `Bearer ${accessToken}` },
+      credentials: 'omit',
+      keepalive: true,
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+  } catch {
+    /* best effort */
+  }
+}
 
 /**
  * Everything cached about the instance we were talking to: query results, jobs, metric
@@ -293,20 +362,24 @@ export const useSession = create<SessionState>()(
       login: async (args) => {
         const base = apiBase(args.baseUrl);
         const previous = get();
+        const taken = takeTokens(previous);
+        // Whatever still runs belongs to the session before this one, signed out of or not.
+        const signIn = beginSignIn();
         // A reload that ends a Basic (or not-kept) session leaves the tab anonymous on the same
-        // connection, with the per-tab stores (SQL history, Activity, Jobs) still in sessionStorage:
-        // another account signing in there must not inherit them.
-        const otherAccount =
-          !!previous.username && previous.username.toLowerCase() !== args.username.toLowerCase();
-        if (
-          previous.status === 'authenticated' ||
-          otherAccount ||
-          previous.connectionId !== args.connectionId ||
-          previous.baseUrl !== args.baseUrl
-        ) {
-          resetInstanceState();
-        }
+        // connection, with the per-tab stores (SQL history, Activity, Jobs) still in sessionStorage.
+        // They are the account's that filled them: it finds them when it signs in again, and any
+        // other account, or one whose predecessor is not known, starts without them.
+        const sameAccount =
+          previous.status !== 'authenticated' &&
+          previous.username?.toLowerCase() === args.username.toLowerCase() &&
+          previous.connectionId === args.connectionId &&
+          previous.baseUrl === args.baseUrl;
+        if (!sameAccount) resetInstanceState();
+        // Kept through a sign-in that fails: they are still that account's for whoever comes next.
+        const owner = sameAccount ? previous.username : null;
         set({
+          ...anonymous,
+          username: owner,
           status: 'authenticating',
           lastError: null,
           endedReason: null,
@@ -314,10 +387,15 @@ export const useSession = create<SessionState>()(
           connectionId: args.connectionId,
           persistTokens: args.persist !== false,
         });
+        // A session nobody signed out of ends on its instance too.
+        if (taken) void revoke(apiBase(previous.baseUrl), taken);
         try {
           const preferred = args.auth ?? 'auto';
           let outcome: LoginOutcome = 'unsupported';
           if (preferred !== 'basic') outcome = await jwtLogin(base, args);
+          // Overtaken by a sign-out or another sign-in: what was issued is given back, not used.
+          if (signIn.over && outcome !== 'unsupported') void revoke(base, outcome);
+          signIn.check();
 
           if (outcome === 'unsupported') {
             if (preferred === 'jwt') {
@@ -337,8 +415,10 @@ export const useSession = create<SessionState>()(
                 summary: `Escalation to ${args.role} needs JWT sign-in (POST /login), which this server does not offer. Sign in without an escalation role.`,
               });
             const credentials = basicCredentials(args.username, args.password);
-            const info = await basicProbe(base, credentials);
+            const info = await signIn.wait(basicProbe(base, credentials));
+            signIn.check();
             assertSupportedApi(info, `${base}/info`);
+            confirmSignIn();
             set({
               status: 'authenticated',
               mode: 'basic',
@@ -354,6 +434,7 @@ export const useSession = create<SessionState>()(
           }
 
           const sessionKey = newSessionKey();
+          confirmSignIn();
           set({
             status: 'authenticated',
             mode: 'jwt',
@@ -365,11 +446,12 @@ export const useSession = create<SessionState>()(
             basicCredentials: null,
             sessionKey,
           });
-          await claimSession(sessionKey);
+          await signIn.wait(claimSession(sessionKey));
           let info: Info;
           try {
             info = await get().loadInfo();
           } catch (e) {
+            signIn.check();
             // No answer (a reload or a typed URL aborts the request, or the network failed) says
             // nothing about the session, which this tab has already stored: revoking it would sign
             // out the page that loads next. RequireAuth validates it again and keeps it through an
@@ -379,9 +461,21 @@ export const useSession = create<SessionState>()(
           }
           assertSupportedApi(info, `${base}/info`);
         } catch (e) {
+          // Overtaken: the store is the newer sign-in's by now, or signed out.
+          signIn.check();
+          const issued = takeTokens(get());
+          endSignIn();
+          releaseSession();
+          set({
+            ...anonymous,
+            username: issued ? null : owner,
+            lastError: e instanceof Error ? e.message : String(e),
+          });
           // A token issued to a session that cannot start (e.g. /info refuses the account) is revoked.
-          if (get().mode === 'jwt') await get().logout();
-          set({ ...anonymous, lastError: e instanceof Error ? e.message : String(e) });
+          if (issued) {
+            resetInstanceState();
+            await revoke(base, issued);
+          }
           throw e;
         }
       },
@@ -389,59 +483,38 @@ export const useSession = create<SessionState>()(
       refresh: async () => {
         const s = get();
         if (s.mode !== 'jwt' || !s.refreshToken) return false;
-        if (refreshInFlight) return refreshInFlight;
-        refreshInFlight = (async () => {
-          try {
-            const res = await fetch(`${s.apiBase()}/refresh`, {
-              method: 'POST',
-              headers: jsonHeaders(),
-              credentials: 'omit',
-              body: JSON.stringify({ refresh_token: s.refreshToken }),
-            });
-            if (!res.ok) return false;
-            const tokens = tokensFromLoginBody(await readJson(res));
-            if (!tokens) return false;
-            // Signed out (or into another session) while the refresh was in flight: do not bring it back.
-            if (get().refreshToken !== s.refreshToken) return false;
-            set({
-              accessToken: tokens.accessToken,
-              refreshToken: tokens.refreshToken ?? s.refreshToken,
-              expiresAt: tokens.expiresAt,
-            });
-            return true;
-          } catch {
-            return false;
-          } finally {
-            refreshInFlight = null;
-          }
-        })();
-        return refreshInFlight;
+        const signIn = currentSignIn();
+        if (refreshing?.of === signIn) return refreshing.done;
+        const tokens = requestTokens(apiBase(s.baseUrl), s.refreshToken);
+        const done = tokens.then((t) => {
+          if (refreshing?.of === signIn) refreshing = null;
+          // Signed out (or into another session) while the refresh was in flight: do not bring it back.
+          if (!t || signIn.over || get().refreshToken !== s.refreshToken) return false;
+          set({ accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt });
+          return true;
+        });
+        refreshing = { of: signIn, tokens, done };
+        return done;
       },
 
       logout: async (opts) => {
         const s = get();
-        if (opts?.remote !== false && s.mode === 'jwt' && s.accessToken) {
-          try {
-            await fetch(`${s.apiBase()}/logout`, {
-              method: 'POST',
-              headers: { ...jsonHeaders(), Authorization: `Bearer ${s.accessToken}` },
-              credentials: 'omit',
-              body: JSON.stringify({ refresh_token: s.refreshToken }),
-            });
-          } catch {
-            /* best effort */
-          }
-        }
+        const taken = takeTokens(s);
+        // Here first, and in one go: nothing that still runs may see half a sign-out.
+        endSignIn(opts?.reason);
         set({ ...anonymous, endedReason: opts?.reason ?? null });
         releaseSession();
         // Everything cached belongs to the user/instance that just ended.
         resetInstanceState();
+        if (taken && opts?.remote !== false) void revoke(apiBase(s.baseUrl), taken);
       },
 
       loadInfo: async () => {
-        const { api, call } = await import('@/api/client');
+        const signIn = currentSignIn();
+        const { api, call } = await signIn.wait(import('@/api/client'));
         // The spec returns Info unwrapped; tolerate an envelope too.
         const { data } = await call(api().GET('/info'));
+        signIn.check();
         const info = ((data as { result?: Info } | undefined)?.result ?? data) as Info;
         set({ info, username: info.username ?? get().username });
         return info;

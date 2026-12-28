@@ -1,4 +1,5 @@
 import { useSession } from '@/stores/session';
+import { currentSignIn } from '@/stores/signIn';
 import { ApiError } from '@/lib/errors';
 
 /**
@@ -79,12 +80,15 @@ function monitorHeaders(accept: string): HeadersInit {
   return h;
 }
 
-async function monitorFetch(path: string, accept: string): Promise<Response> {
+async function monitorFetch(path: string, accept: string): Promise<string> {
+  const signIn = currentSignIn();
+  signIn.check();
   const url = `${monitorBase()}${path}`;
   let res: Response;
   try {
-    res = await fetch(url, { headers: monitorHeaders(accept), credentials: 'omit' });
+    res = await signIn.fetch(url, { headers: monitorHeaders(accept), credentials: 'omit' });
   } catch (e) {
+    signIn.check();
     throw new ApiError({ status: 0, url, summary: e instanceof Error ? e.message : 'Network error' });
   }
   if (!res.ok) {
@@ -99,12 +103,11 @@ async function monitorFetch(path: string, accept: string): Promise<Response> {
             : `HTTP ${res.status}`,
     });
   }
-  return res;
+  return signIn.wait(res.text());
 }
 
 export async function fetchMetrics(): Promise<MetricSample[]> {
-  const res = await monitorFetch('/metrics', 'text/plain');
-  return parsePrometheus(await res.text());
+  return parsePrometheus(await monitorFetch('/metrics', 'text/plain'));
 }
 
 export interface AlertRow {
@@ -121,8 +124,7 @@ export interface AlertRow {
  * documented; accept an array or an object wrapping one.
  */
 export async function fetchAlerts(): Promise<AlertRow[]> {
-  const res = await monitorFetch('/alerts', 'application/json');
-  const text = await res.text();
+  const text = await monitorFetch('/alerts', 'application/json');
   let body: unknown = [];
   try {
     body = text ? JSON.parse(text) : [];

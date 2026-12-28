@@ -37,6 +37,18 @@ export default tseslint.config(
     },
   },
   {
+    // A request belongs to the sign-in it is made in (src/stores/signIn.ts): a bare fetch would outlive
+    // it, and its answer would reach the next account's session. The sign-in's own requests are bare.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/mocks/**', 'src/stores/signIn.ts', 'src/stores/session.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Use currentSignIn().fetch (src/stores/signIn.ts).' },
+      ],
+    },
+  },
+  {
     // Route tables and page modules legitimately export helpers next to components.
     files: ['src/routes.tsx', 'src/features/**/*Page.tsx', 'src/components/**/*.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },

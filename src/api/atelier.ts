@@ -3,6 +3,7 @@ import { useAtelierAuth } from '@/stores/atelierAuth';
 import { useMgmntAuth } from '@/stores/mgmntAuth';
 import { useActivity } from '@/stores/activity';
 import { useReadOnly } from '@/stores/readOnly';
+import { currentSignIn } from '@/stores/signIn';
 import { ApiError, NotSentError, normalizeErrors, unescapeHtml } from '@/lib/errors';
 import { classifyStatement } from '@/lib/sqlStatement';
 import { mgmntCredentials } from './mgmnt';
@@ -75,8 +76,10 @@ function missing(path: string): string {
 
 async function atelierFetch<T>(
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; read?: boolean } = {},
 ): Promise<{ json: T; res: Response }> {
+  const signIn = currentSignIn();
+  signIn.check();
   const url = `${useSession.getState().baseUrl.replace(/\/+$/, '')}${ATELIER_PREFIX}${path}`;
   const credentials = mgmntCredentials();
   // Credentials Atelier refused are not sent again: each try counts toward the invalid-login limit.
@@ -87,21 +90,27 @@ async function atelierFetch<T>(
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
-    res = await fetch(url, {
-      method: init.method ?? 'GET',
-      headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      credentials: 'omit',
-    });
+    res = await signIn.fetch(
+      url,
+      {
+        method: init.method ?? 'GET',
+        headers,
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        credentials: 'omit',
+      },
+      init.read,
+    );
   } catch (e) {
+    signIn.check();
     throw new ApiError({ status: 0, url, summary: e instanceof Error ? e.message : 'Network error' });
   }
   let json: unknown = null;
   try {
-    json = await res.json();
+    json = await signIn.wait(res.json());
   } catch {
     /* no JSON body */
   }
+  signIn.check();
   const auth = useAtelierAuth.getState();
   if (res.ok) {
     if (credentials && credentials === auth.typed) auth.accept();
@@ -154,7 +163,8 @@ interface QueryAnswer {
 
 /**
  * Run one statement in `namespace` and return its first result set. A change (anything but a read,
- * `lib/sqlStatement.ts`) is refused in a read-only tab and recorded in Activity.
+ * `lib/sqlStatement.ts`) is refused in a read-only tab and recorded in Activity. At the sign-out a
+ * query still running is broken off; a change is left to finish, and its answer is dropped.
  */
 export async function runSql(
   namespace: string,
@@ -170,15 +180,22 @@ export async function runSql(
   // IRIS prepares an EXPLAIN without binding values, and refuses any it is given (SQLCODE -400).
   if (kind.keyword === 'EXPLAIN') parameters = [];
   const started = Date.now();
+  const signIn = currentSignIn();
   // One row more than shown says whether there are more.
   const qs = `?positional=1&max=${max + 1}`;
   let answer: QueryAnswer;
   let status = 200;
   try {
     answer = (
-      await atelierFetch<QueryAnswer>(`${path}${qs}`, { method: 'POST', body: { query, parameters } })
+      await atelierFetch<QueryAnswer>(`${path}${qs}`, {
+        method: 'POST',
+        body: { query, parameters },
+        read: kind.read,
+      })
     ).json;
+    signIn.check();
   } catch (e) {
+    signIn.check();
     status = e instanceof ApiError ? e.status : 0;
     if (!kind.read) record(path, qs, status, false, e instanceof Error ? e.message : '', started);
     throw e;

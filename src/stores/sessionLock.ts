@@ -20,6 +20,8 @@ interface LockManagerLike {
 }
 
 let held: { key: string; release: () => void } | null = null;
+/** The session this page means to hold: a claim still asking for another one has been given up. */
+let wanted: string | null = null;
 /** A claim in progress: a second claim for the same key while it runs must not compete with it. */
 let pending: { key: string; claim: Promise<Claim> } | null = null;
 
@@ -39,7 +41,7 @@ function locks(): LockManagerLike | undefined {
 function tryLock(manager: LockManagerLike, key: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     void manager.request(`aperture.session.${key}`, { ifAvailable: true }, (lock) => {
-      if (!lock) {
+      if (!lock || wanted !== key) {
         resolve(false);
         return;
       }
@@ -59,10 +61,12 @@ export function claimSession(key: string): Promise<Claim> {
   const manager = locks();
   if (!manager) return Promise.resolve('unsupported');
   releaseSession();
+  wanted = key;
   const claim = (async (): Promise<Claim> => {
     if (await tryLock(manager, key)) return 'owner';
     for (const wait of GRACE_MS) {
       await new Promise((r) => setTimeout(r, wait));
+      if (wanted !== key) break;
       if (await tryLock(manager, key)) return 'owner';
     }
     return 'taken';
@@ -74,8 +78,9 @@ export function claimSession(key: string): Promise<Claim> {
   return claim;
 }
 
-/** Give up this page's claim (sign-out, or before claiming a new session). */
+/** Give up this page's claim, also one still being made (sign-out, or before claiming a new session). */
 export function releaseSession(): void {
+  wanted = null;
   held?.release();
   held = null;
 }

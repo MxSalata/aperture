@@ -56,6 +56,30 @@ describe('the SQL screen', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("leaves a statement that was running at the sign-out out of the next account's history", async () => {
+    await signIn('_SYSTEM', 'basic');
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let running = false;
+    server.use(
+      http.post('*/api/atelier/v8/USER/action/query', async ({ request }) => {
+        const { query } = (await request.clone().json()) as { query: string };
+        if (!query.includes('INFORMATION_SCHEMA.TABLES')) return undefined;
+        running = true;
+        await gate;
+        return HttpResponse.json({ status: { errors: [] }, result: [{ columns: [], content: [] }] });
+      }),
+    );
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: /^Run/ }, { timeout: 10_000 }));
+    await waitFor(() => expect(running).toBe(true));
+    await useSession.getState().logout();
+    await signIn('operator', 'basic');
+    release();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(useSqlHistory.getState().statements).toEqual([]);
+  }, 30_000);
+
   it('asks a JWT session for another password once Atelier refused it, and leaves the shared one', async () => {
     await signIn('operator', 'jwt');
     const shared = basicCredentials('operator', 'SYS');

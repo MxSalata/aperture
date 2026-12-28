@@ -131,6 +131,18 @@ login(auth = auto)
 - `role` is passed through to `/login` for **escalation roles**. Escalation exists only there: a
   sign-in that ends in Basic with a role asked for is refused, instead of showing an escalation the
   session does not have.
+- **What a session started ends with it** (`stores/signIn.ts`). A request can outlast its session:
+  somebody signs out of instance A and in to B in the same tab while A has not answered yet. So every
+  request, retry, refresh and poll belongs to the sign-in it was started under and waits through it
+  (`currentSignIn().fetch` and `.wait`; ESLint refuses a bare `fetch` in `src`). At a sign-out, or at the
+  next sign-in, each of those waits ends at once with a `SignedOutError`, which nothing retries and no
+  toast shows. So nothing is sent to A again with B's token or password, and no late answer of A gets
+  into B's history, activity, jobs or reachability, drops the password B typed, or signs B out.
+  - A read under way (a GET, an SQL query, a search sent as POST) is aborted. A change is left to
+    finish, because breaking it off could leave it half done on the instance; only its answer is
+    dropped. A change that was still waiting for a new token is not sent.
+  - Between two sessions nothing is sent at all: the next sign-in comes into force once the instance
+    has accepted it. That also stops a run of several changes that goes on after a failed step.
 
 ### 2.4 Asynchronous operations (202)
 
@@ -535,9 +547,10 @@ on unmount (React's StrictMode runs unmount cleanups right after mounting).
 | `dashboard` | localStorage | which charts the dashboard shows |
 
 Everything that describes *the instance we were talking to* (the query cache, jobs, metric
-history, the activity log, reachability) is reset by `resetInstanceState()` in `stores/session.ts`
-on logout and on a sign-in to a different instance; `connections` and `appearance` are device
-preferences and survive. `DataTable` keeps its own state outside the stores: filter, sort and page
+history, the SQL history, the activity log, reachability) is reset by `resetInstanceState()` in
+`stores/session.ts` on logout and at every sign-in but one: an account that signs in again on the same
+connection, after a reload ended its session, finds what it left there, also when its first attempt
+fails. `connections` and `appearance` are device preferences and survive. `DataTable` keeps its own state outside the stores: filter, sort and page
 in the URL (`?q=&sort=-Pid&page=2`) when the table is keyed, column choices and page size in
 localStorage under `aperture.table.<key>`.
 

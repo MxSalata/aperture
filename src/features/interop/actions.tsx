@@ -15,9 +15,8 @@ import {
 import { confirmDanger } from '@/components/ConfirmDanger';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import { useSession } from '@/stores/session';
+import { pause } from '@/stores/signIn';
 import { useInteropPrivileges } from './useInteropPrivileges';
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Start, stop or recover, then read the state back until IRIS reports the one asked for (at most 20 s):
@@ -33,7 +32,7 @@ async function changeAndReadBack(
   const wanted = host ? (state === 'start' ? 'OK' : 'Stopped') : state === 'start' ? 'Running' : 'Stopped';
   let seen = '';
   for (let i = 0; i < 20; i++) {
-    await sleep(i ? 1000 : 300);
+    await pause(i ? 1000 : 300);
     if (host) {
       const item = (await fetchProduction(ns, production)).Items.find((it) => it.itemId === host.id);
       seen = item ? hostStatus(item) : 'missing';

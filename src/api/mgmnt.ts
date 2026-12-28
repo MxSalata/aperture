@@ -1,5 +1,6 @@
 import { useSession } from '@/stores/session';
 import { useMgmntAuth } from '@/stores/mgmntAuth';
+import { currentSignIn } from '@/stores/signIn';
 import { ApiError } from '@/lib/errors';
 import { exampleFromSchema, type JsonSchema, type OpenApiDoc } from '@/lib/openapi';
 import { redactDeep } from '@/lib/redact';
@@ -71,23 +72,27 @@ export function mgmntCredentials(): string | null {
 }
 
 async function mgmntFetch<T>(path: string): Promise<T> {
+  const signIn = currentSignIn();
+  signIn.check();
   const url = `${useSession.getState().baseUrl.replace(/\/+$/, '')}${PREFIX}${path}`;
   const credentials = mgmntCredentials();
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (credentials) headers.Authorization = `Basic ${credentials}`;
   let res: Response;
   try {
-    res = await fetch(url, { headers, credentials: 'omit' });
+    res = await signIn.fetch(url, { headers, credentials: 'omit' });
   } catch (e) {
+    signIn.check();
     throw new ApiError({ status: 0, url, summary: e instanceof Error ? e.message : 'Network error' });
   }
-  if (res.ok) return (await res.json()) as T;
+  if (res.ok) return (await signIn.wait(res.json())) as T;
   let msg = '';
   try {
-    msg = ((await res.json()) as { msg?: string }).msg ?? '';
+    msg = ((await signIn.wait(res.json())) as { msg?: string }).msg ?? '';
   } catch {
     /* no JSON body */
   }
+  signIn.check();
   // A refused password is forgotten at once: sending it again would count toward the account's
   // invalid-login limit.
   if (res.status === 401) useMgmntAuth.getState().clear();

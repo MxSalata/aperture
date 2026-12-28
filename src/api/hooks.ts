@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { api, call, envelope, result, jobIdFromResponse } from './client';
 import { notifyError, notifySuccess } from '@/lib/notify';
 import { isTerminal } from '@/stores/jobs';
+import { currentSignIn, pause } from '@/stores/signIn';
 import { ApiError, isApiError } from '@/lib/errors';
 import type { AsyncTask } from './types';
 import { endedTask, keepEndedTask } from './endedTasks';
@@ -63,6 +64,7 @@ export function useApiMutation<TVars, TData extends { summary?: string } = { sum
 export async function readAsyncResult(id: string, headers?: Record<string, string>): Promise<AsyncTask> {
   const kept = endedTask(id);
   if (kept) return kept;
+  const signIn = currentSignIn();
   let task: AsyncTask;
   try {
     task = await result(api().GET('/v2/async-result', { params: { query: { id } }, headers }));
@@ -78,6 +80,7 @@ export async function readAsyncResult(id: string, headers?: Record<string, strin
       });
     throw e;
   }
+  signIn.check();
   if (task && ['Finished', 'Failed', 'Canceled'].includes(task.State ?? '')) keepEndedTask(id, task);
   return task;
 }
@@ -170,7 +173,7 @@ export async function awaitAsyncResult<T>(
       throw new Error(task.FailureReason || `Task ${task.State}`);
     if (Date.now() - started > (opts.timeoutMs ?? 60_000))
       throw new Error(`Task ${jobId} did not finish within ${(opts.timeoutMs ?? 60_000) / 1000} s`);
-    await new Promise((r) => setTimeout(r, opts.intervalMs ?? 1000));
+    await pause(opts.intervalMs ?? 1000);
   }
 }
 

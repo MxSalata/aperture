@@ -59,6 +59,7 @@ import { useSession } from '@/stores/session';
 import { canUse } from '@/api/privileges';
 import { isReadOperation } from '@/api/readOnly';
 import { useJobs } from '@/stores/jobs';
+import { currentSignIn } from '@/stores/signIn';
 import { jobIdFromResponse } from '@/api/client';
 import { applyQuirks, quirksFor, servedPath, takesBody } from '@/lib/quirks';
 import { humanize } from '@/components/KeyValueList';
@@ -474,6 +475,7 @@ function OperationPanel({ op, doc }: { op: IndexedOperation; doc: OpenApiDoc | n
     setBusy(true);
     setError(null);
     const started = performance.now();
+    const signIn = currentSignIn();
     try {
       const q: Record<string, string | number | boolean> = {};
       for (const p of op.params) {
@@ -491,17 +493,20 @@ function OperationPanel({ op, doc }: { op: IndexedOperation; doc: OpenApiDoc | n
       // openapi-fetch has already parsed the body; use data/error rather than re-reading the stream.
       let fetched: { data?: unknown; error?: unknown; response: Response };
       try {
-        fetched = (await api().request(
-          op.method as 'get',
-          // Where IRIS serves it, when that is not the documented path (quirks.ts).
-          servedPath(op) as never,
-          {
-            params: { query: q },
-            ...(parsedBody !== undefined ? { body: parsedBody } : {}),
-            headers: { 'x-aperture-job': `${op.method} ${op.path}` },
-          } as never,
+        fetched = (await signIn.wait(
+          api().request(
+            op.method as 'get',
+            // Where IRIS serves it, when that is not the documented path (quirks.ts).
+            servedPath(op) as never,
+            {
+              params: { query: q },
+              ...(parsedBody !== undefined ? { body: parsedBody } : {}),
+              headers: { 'x-aperture-job': `${op.method} ${op.path}` },
+            } as never,
+          ),
         )) as unknown as { data?: unknown; error?: unknown; response: Response };
       } catch (e) {
+        signIn.check();
         throw new ApiError({
           status: 0,
           url: op.path,
@@ -515,7 +520,9 @@ function OperationPanel({ op, doc }: { op: IndexedOperation; doc: OpenApiDoc | n
       response.headers.forEach((v, k) => {
         headers[k] = v;
       });
-      const jobId = response.status === 202 ? await jobIdFromResponse(response, fetched.data) : null;
+      const jobId =
+        response.status === 202 ? await signIn.wait(jobIdFromResponse(response, fetched.data)) : null;
+      signIn.check();
       if (jobId) {
         track({ id: jobId, name: `${op.method} ${op.path}` });
         openDrawer(true);

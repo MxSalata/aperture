@@ -1,5 +1,6 @@
 import { useSession } from '@/stores/session';
-import { ApiError } from '@/lib/errors';
+import { currentSignIn, type SignIn } from '@/stores/signIn';
+import { ApiError, SignedOutError } from '@/lib/errors';
 import { sessionFetch } from './sessionFetch';
 
 /**
@@ -162,8 +163,9 @@ export interface Capability {
   issue?: string;
 }
 
-const anonymous = (full: string) =>
-  fetch(full, { headers: { Accept: 'application/fhir+json' }, credentials: 'omit' });
+/** Without credentials, though only for as long as the session that asks lasts. */
+const anonymous = (signIn: SignIn, full: string) =>
+  signIn.fetch(full, { headers: { Accept: 'application/fhir+json' }, credentials: 'omit' });
 
 /** Said when the answer is not FHIR's: in Docker only `/csp/healthshare/<ns>/fhir/<version>` is forwarded. */
 export const notReachable = (url: string) =>
@@ -175,16 +177,18 @@ export const notReachable = (url: string) =>
  * type it serves (`?_count=0`, which returns no resource).
  */
 export async function fetchCapability(url: string): Promise<Capability> {
+  const signIn = currentSignIn();
   const base = `${useSession.getState().baseUrl.replace(/\/+$/, '')}${url.replace(/\/+$/, '')}`;
   const full = `${base}/metadata`;
   let res: Response;
   try {
-    res = await anonymous(full);
+    res = await anonymous(signIn, full);
   } catch (e) {
+    signIn.check();
     throw new ApiError({ status: 0, url: full, summary: e instanceof Error ? e.message : 'Network error' });
   }
   const json = /json/i.test(res.headers.get('content-type') ?? '');
-  const body = (json ? await res.json().catch(() => null) : null) as {
+  const body = (json ? await signIn.wait(res.json().catch(() => null)) : null) as {
     resourceType?: string;
     fhirVersion?: string;
     software?: { name?: string; version?: string };
@@ -202,8 +206,9 @@ export async function fetchCapability(url: string): Promise<Capability> {
   const probe = resources.find((r) => r.interactions.includes('search-type'));
   if (res.ok && probe) {
     try {
-      open = (await anonymous(`${base}/${enc(probe.type)}?_count=0`)).ok;
+      open = (await anonymous(signIn, `${base}/${enc(probe.type)}?_count=0`)).ok;
     } catch {
+      signIn.check();
       open = false;
     }
   }
@@ -236,7 +241,7 @@ export type JobOutcome =
 /**
  * Follow a job until it ends (at most `budgetMs`): creating, resetting or deleting takes a while. A
  * failed poll is tried again a few times before it counts; a 404 means IRIS has dropped the job, whose
- * outcome is then unknown.
+ * outcome is then unknown. Following it ends with the session.
  */
 export async function waitForJob(
   key: string,
@@ -247,6 +252,7 @@ export async function waitForJob(
   }: { budgetMs?: number; intervalMs?: number; signal?: AbortSignal } = {},
 ): Promise<JobOutcome> {
   const t0 = Date.now();
+  const signIn = currentSignIn();
   let job: FhirJob = { job_key: key, status: 'pending' };
   let failures = 0;
   while (Date.now() - t0 < budgetMs) {
@@ -255,12 +261,13 @@ export async function waitForJob(
       job = await fetchJob(key);
       failures = 0;
     } catch (e) {
+      if (e instanceof SignedOutError) throw e;
       if (e instanceof ApiError && e.status === 404) return { kind: 'gone' };
       if (++failures >= 3) throw e;
     }
     if (signal?.aborted) return { kind: 'aborted' };
     if (failures === 0 && !['pending', 'running'].includes(job.status)) return { kind: 'ended', job };
-    await sleep(intervalMs, signal);
+    await signIn.wait(sleep(intervalMs, signal));
   }
   return { kind: 'running', job };
 }

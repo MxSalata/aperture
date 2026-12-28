@@ -6,6 +6,7 @@ import { resetClients, api, result } from '@/api/client';
 import { mockDb, resetDb } from '@/mocks/db';
 import { queryClient } from '@/query';
 import { useActivity } from '@/stores/activity';
+import { useJobs } from '@/stores/jobs';
 import { useHealth } from '@/stores/health';
 import { basicCredentials, decodeJwtPayload } from '@/api/base';
 
@@ -165,6 +166,39 @@ describe('session', () => {
     expect(useSqlHistory.getState().statements).toEqual(['SELECT 1']);
   });
 
+  it("does not hand one account's tab history to another after a failed sign-in under the old name", async () => {
+    const { useSqlHistory } = await import('../sqlHistory');
+    const login = (username: string, password: string) =>
+      useSession.getState().login({ connectionId: 't', baseUrl: BASE, username, password });
+    // As above: Ada's session ended with a reload, and what she did is still in the tab.
+    useSession.setState({ status: 'anonymous', username: 'Ada', connectionId: 't', baseUrl: BASE });
+    useSqlHistory.getState().add('SELECT 1');
+    useJobs.getState().track({ id: 'job-of-ada', name: 'Compact' });
+    useActivity.getState().record({
+      at: Date.now(),
+      method: 'POST',
+      path: '/v2/x',
+      query: '',
+      status: 200,
+      ok: true,
+      summary: '',
+      durationMs: 1,
+    });
+    await expect(login('ada', 'wrong')).rejects.toThrow(/Invalid username or password/);
+    // Hers still, should she get it right next time.
+    expect(useSqlHistory.getState().statements).toEqual(['SELECT 1']);
+    await login('_SYSTEM', 'SYS');
+    expect(useSqlHistory.getState().statements).toEqual([]);
+    expect(useActivity.getState().entries).toEqual([]);
+    expect(useJobs.getState().order).toEqual([]);
+
+    // Nor when nothing says whose they are.
+    await useSession.getState().logout();
+    useSqlHistory.getState().add('SELECT 2');
+    await login('_SYSTEM', 'SYS');
+    expect(useSqlHistory.getState().statements).toEqual([]);
+  });
+
   it('resets the cache when signing in to a different instance without signing out', async () => {
     await useSession
       .getState()
@@ -181,7 +215,10 @@ describe('session', () => {
       .getState()
       .login({ connectionId: 't', baseUrl: BASE, username: '_SYSTEM', password: 'SYS' });
     useSession.setState({ accessToken: 'garbage', refreshToken: 'garbage', expiresAt: Date.now() + 60_000 });
-    await expect(result(api().GET('/v2/databases'))).rejects.toMatchObject({ status: 401 });
+    await expect(result(api().GET('/v2/databases'))).rejects.toMatchObject({
+      name: 'SignedOutError',
+      summary: 'Your session expired. Please sign in again.',
+    });
     expect(useSession.getState().status).toBe('anonymous');
     expect(useSession.getState().endedReason).toMatch(/expired/);
   });

@@ -323,6 +323,28 @@ test.describe('Aperture (demo mode)', () => {
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   });
 
+  test('a sign-out leaves nothing of the session for the next account', async ({ page }) => {
+    await loginDemo(page);
+    // A change that still runs at the sign-out: the check is queued and followed.
+    await go(page, '/databases/detail?dir=%2Fusr%2Firissys%2Fmgr%2Fuser%2F&name=USER');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Integrity check' }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByText(/Running|Queued/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await page.getByRole('button', { name: '_SYSTEM, account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page.getByLabel('Username')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    await loginDemo(page, 'operator');
+    await go(page, '/activity');
+    await expect(page.getByText(/No changes sent yet/)).toBeVisible();
+    await page.getByRole('button', { name: 'Open Job Center' }).click();
+    await expect(page.getByText('No jobs in this session yet.')).toBeVisible();
+  });
+
   test('a read-only tab shows it, and a change cannot be confirmed', async ({ page }) => {
     await loginDemo(page);
     await page.getByRole('button', { name: /account menu/ }).click();

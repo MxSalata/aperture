@@ -148,7 +148,7 @@ describe('the portal and rotating tokens', () => {
     // The session was revoked on the server (as when a refresh token is presented twice): the
     // request and its retry with the refreshed token are both refused.
     server.use(http.get(`${API}/v2/locks`, () => new HttpResponse(null, { status: 401 })));
-    await expect(result(api().GET('/v2/locks'))).rejects.toMatchObject({ status: 401 });
+    await expect(result(api().GET('/v2/locks'))).rejects.toMatchObject({ name: 'SignedOutError' });
     await waitFor(() => expect(useSession.getState().status).toBe('anonymous'));
   });
 });
@@ -187,6 +187,21 @@ describe('one tab per session', () => {
     const key = useSession.getState().sessionKey!;
     expect(key).toBeTruthy();
     expect(await claimSession(key)).toBe('owner');
+  });
+
+  it('gives up a claim still being made when the session it is for has ended', async () => {
+    // The tab's original still holds the session, so the claim is asked for again a few times.
+    heldByAnyTab.add('aperture.session.old');
+    const claim = claimSession('old');
+    await new Promise((r) => setTimeout(r, 30));
+    releaseSession();
+    expect(await claimSession('new')).toBe('owner');
+    heldByAnyTab.delete('aperture.session.old');
+    expect(await claim).toBe('taken');
+    // Neither did it take the old session's lock, nor did it push the new session's aside.
+    expect([...heldByAnyTab]).toEqual(['aperture.session.new']);
+    releaseSession();
+    await expect.poll(() => [...heldByAnyTab]).toEqual([]);
   });
 
   it('signs a copied tab out locally, without revoking the original tab', async () => {
