@@ -1,7 +1,8 @@
 #!/bin/bash
 # A container whose IRIS_PASSWORD IRIS refuses must not keep the published password SYS, and the
-# same data started with a valid password must sign in with it. Uses a durable directory, so the
-# second container finds the first one's accounts.
+# same data started with a valid password must sign in with it. SYS must not work for the Web
+# Gateway's own account either, and the gateway, which every answer here comes through, must go on
+# working. Uses a durable directory, so the second container finds the first one's accounts.
 #   scripts/live/refused-password.sh aperture-iris:local
 set -euo pipefail
 image=${1:?usage: refused-password.sh IMAGE}
@@ -16,7 +17,21 @@ logged() { # grep's options and pattern
   log=$(docker logs "$name" 2>&1)
   grep -q "$@" <<<"$log"
 }
-status() { curl -s -m 10 -o /dev/null -w '%{http_code}' -u "_SYSTEM:$1" "$base" || true; }
+# Asks again while the gateway has no connection to IRIS (500): it restarts once its account has
+# another password, which takes a second or two.
+status() { # PASSWORD [ACCOUNT]
+  local code
+  for _ in $(seq 15); do
+    code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -u "${2:-_SYSTEM}:$1" "$base" || true)
+    case $code in 000 | 5??) sleep 1 ;; *) break ;; esac
+  done
+  echo "$code"
+}
+gateway_account() { # CSPSystem holds no role: IRIS answers 403 when SYS is its password, 401 when not
+  local code
+  code=$(status SYS CSPSystem)
+  [ "$code" = 401 ] || fail "$1: CSPSystem:SYS answers $code instead of 401"
+}
 trap cleanup EXIT
 cleanup
 
@@ -45,12 +60,27 @@ for password in SYS "$refused"; do
   [ "$code" = 401 ] || fail "after a refused password, _SYSTEM answers $code instead of 401"
 done
 logged "SYS was switched off for" || fail "the log does not say that SYS was switched off"
-echo "ok   a refused password: _SYSTEM:SYS answers 401"
+gateway_account "after a refused password"
+echo "ok   a refused password: _SYSTEM:SYS and CSPSystem:SYS answer 401"
 
 start "$valid" "is the password of"
 [ "$(status "$valid")" = 200 ] || fail "the valid password does not sign in"
 [ "$(status SYS)" = 401 ] || fail "SYS signs in beside the valid password"
+gateway_account "the same data with a valid password"
 echo "ok   the same data with a valid password: it signs in, SYS does not"
+
+# Data from before the gateway's account got a password of its own: the first start is over, and
+# CSPSystem still takes SYS. The log of the next start says whether it found it so.
+docker exec -i "$name" iris session IRIS -U %SYS >/dev/null <<'OBJECTSCRIPT' || fail "CSPSystem did not get SYS back for the next check"
+Kill p  Set p("Password")="SYS",sc=##class(Security.Users).Modify("CSPSystem",.p)  If 'sc Do $system.Process.Terminate($job,1)
+Halt
+OBJECTSCRIPT
+docker stop -t 60 "$name" >/dev/null
+start "$valid" "applied at the first start"
+logged "CSPSystem, the account" || fail "older data: the log does not say that CSPSystem has another password"
+gateway_account "older data"
+[ "$(status "$valid")" = 200 ] || fail "older data: the valid password does not sign in"
+echo "ok   older data, whose CSPSystem had SYS: it does not work any more, and the gateway does"
 
 # 44 characters, what openssl rand -base64 32 gives: more than the rules of some versions allow.
 # Taken or refused, SYS must not sign in. Without the volume's marker, so on fresh data.
