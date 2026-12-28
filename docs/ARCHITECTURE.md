@@ -115,8 +115,8 @@ login(auth = auto)
   - a sign-out takes effect in the tab at once and then tells the instance, after a refresh still under
     way. It needs no fresh token: IRIS takes it from any access token of the session, also an expired or
     a replaced one, and ends both tokens; a `401` means that it no longer knows the session
-    (`e2e/live/sign-out.spec.ts`). When the instance does not answer within ten seconds, the login page
-    says so, and that the session there ends when its tokens expire.
+    (`e2e/live/sign-out.spec.ts`). It waits ten seconds at most for that refresh and ten for the answer.
+    When none comes, the login page says so, and that the session there ends when its tokens expire.
   If the refresh fails the session ends with a reason that the login page shows.
 - **Basic.** Credentials are sent on every request. Because the browser would otherwise show its
   native login dialog on a `401` with `WWW-Authenticate: Basic`, nginx strips that header
@@ -565,9 +565,9 @@ Everything that describes *the instance we were talking to* (the query cache, jo
 history, the SQL history, the activity log, reachability) is reset by `resetInstanceState()` in
 `stores/session.ts` on logout and at every sign-in but one: an account that signs in again on the same
 connection, after a reload ended its session, finds what it left there, also when its first attempt
-fails. `connections` and `appearance` are device preferences and survive. `DataTable` keeps its own state outside the stores: filter, sort and page
-in the URL (`?q=&sort=-Pid&page=2`) when the table is keyed, column choices and page size in
-localStorage under `aperture.table.<key>`.
+fails. `connections` and `appearance` are device preferences and survive. `DataTable` keeps its own
+state outside the stores: filter, sort and page in the URL (`?q=&sort=-Pid&page=2`) when the table is
+keyed, column choices and page size in localStorage under `aperture.table.<key>`.
 
 Server state is entirely TanStack Query: `staleTime` 10 s, one retry after a `401`, no retry on other
 4xx. Mutations go through `useApiMutation`, which toasts the envelope summary, toasts `ApiError`s

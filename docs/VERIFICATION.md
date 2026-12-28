@@ -150,6 +150,34 @@ On throwaway containers of IRIS Community 2026.2, all in
 - **The wording index survives the rotation of a large log**, checked in CI by
   `scripts/live/rotation-check.mjs`.
 
+## A sign-out and the gateway's account, 28 December 2026
+
+On throwaway containers of 2026.2, in
+[`2026-12-28-iris-community-2026.2/`](verification/2026-12-28-iris-community-2026.2/). What it showed:
+
+- **Nothing of a session crosses into the next one.** With an answer of one instance held back until the tab had signed
+  in to another, the page of 1.7.4 sent the first instance the token, or the password, of the second. The page of 1.7.5
+  did not, and it showed the second account nothing of the first.
+- **`POST /logout` ends the session from an idle tab too.** IRIS takes an access token that has expired, or that a refresh
+  has replaced, and refuses the refresh token afterwards (`e2e/live/sign-out.spec.ts`). So Aperture asks for no new
+  token before a sign-out. It now reads the answer, and says on the sign-in page when there is none.
+- **The container's Web Gateway goes on when its account `CSPSystem` gets another password, once Apache has restarted
+  gracefully.** IRIS writes the new password into the gateway's `CSP.ini` itself, but the gateway reads that file only
+  when Apache starts or restarts; until then every new connection of the gateway is refused, and the browser gets HTTP 500.
+  `docker/iris/apply-password.sh` does both, and `scripts/live/refused-password.sh` checks it.
+- **A gateway without that password does not recover by itself.** When the password in `CSP.ini` was not the one in IRIS,
+  or the file was mounted read-only, the gateway answered HTTP 500 after every start, and the container counted as
+  healthy. So the start now asks the gateway, and repairs it or says so.
+- **What a description brings into an export stayed live there, and so did the user name.** The rules by which the REST
+  Client extension fills in `{{…}}` (taken from its source and applied by script, not in VS Code) put the password into the
+  URL, and the home folder of the computer into the body, of a request made from such a description. With a line break in
+  the user name, which the instance says, they sent the request and its password to another host. An export of 1.7.5 did
+  neither.
+- **`..` led an export to the neighbour, in more than one spelling.** `curl` went from `/iris-b/../iris-a/x` to `/iris-a/x`,
+  and from `/iris-b/{..}/iris-a/x` too. nginx, with `docker/nginx/default.conf.template` and the second instance it
+  describes, sent `/iris-b/api/admin/..%2F..%2F..%2Firis-a/api/admin/x` to instance A, with the user name and password
+  for B. No such export of 1.7.5 reached A.
+
 ## Known differences between spec and instances
 
 See `src/lib/quirks.ts`; each entry names its source. Items marked as coming from another

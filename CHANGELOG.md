@@ -1,5 +1,58 @@
 # Changelog
 
+## 1.7.5 - A sign-out ends everything, and safer exports (28 December 2026)
+
+**A sign-out cuts off all that the session started**
+
+- **What was still running went on after a sign-out.** When somebody then signed in in the same tab, a request of the
+  old session could be sent again, to the old session's instance, with the new session's token or, where JWT is off, its
+  password. A hostile instance could have collected credentials for another one that way. Now every request, retry, token
+  refresh and poll belongs to the sign-in it was started under and ends with it.
+- **A late answer changes nothing for the next account.** An SQL statement still running at the sign-out appeared in the
+  next account's history, a change in its activity list, a job in its Job Center. A run of several changes now stops
+  where it is. What was already sent to IRIS is left to finish: a sign-out takes nothing back.
+- A sign-in starts without the history, activity and jobs of the account before it, also after a failed sign-in
+  under the old name, and ends the session it replaces on the instance.
+- The sign-in page says when the instance did not confirm a sign-out, or not within ten seconds (twenty when a token
+  refresh was still under way): the session may go on there until its tokens expire, by default 15 minutes.
+- When a session ends by itself while a change is under way, the sign-in page names that change. Its answer is lost with
+  the session, so look whether it took effect before you send it again.
+
+**Exports**
+
+- **curl, `.http` and Postman:** what a REST application's description says about its paths can no longer turn the
+  exported address into another host's, nor (with `..`, encoded or not) into that of another instance behind the same
+  proxy, nor add lines to a `.http` file. A `{{password}}` in a description stays text, where VS Code and Postman filled
+  in the password; so does a `{{$processEnv HOME}}`, where VS Code filled in a variable of your computer.
+- **Your user name in these exports,** which the instance says, is taken as text in the same way. A hostile instance could
+  have answered with a name that holds a line break or `{{...}}`: the `.http` file then sent the request, with the password
+  you filled in, to a host of its choice, or a variable of your computer to the instance.
+- **CSV:** a formula is neutralised also where a spreadsheet that separates by semicolon or tab starts a new cell, and
+  behind leading spaces. The same goes for a negative number at the start of a row when the next cell would go on from
+  it: with a decimal comma, Excel can read `-5,3+1` as a formula.
+- **A production host's settings:** the value of a setting named after a secret (`Password`, `ApiKey`, `AuthToken`,
+  `AccessKey`, `Pwd`) is hidden on the Settings tab and in its CSV export, where it was in clear.
+- **API Explorer:** while the body typed is not valid JSON, no request is offered for curl, VS Code and Postman. A secret
+  nested in such a body was copied in clear.
+
+**Container**
+
+- With `IRIS_PASSWORD` set, `CSPSystem` no longer keeps the published password `SYS`. The Web Gateway inside the
+  container signs in with this account, which holds no role; it gets a random password when the container starts, also on
+  a durable directory from an older version. For a few seconds of that one start the gateway can answer HTTP 500.
+  **If a Web Gateway of your own signs in to this IRIS as `CSPSystem`,** give it an account of its own, with a password
+  you set in IRIS.
+- Afterwards, and at each later start, the container asks the gateway whether it still gets through to IRIS, and gives it
+  another password when it does not. If that does not help, the log says so and the container is unhealthy. It counts as
+  healthy only once all its passwords are in place. A password of your own that `CSPSystem` had before is left alone, and
+  the gateway is not asked then.
+- A start cannot change the password where IRIS's terminal asks for one, or where the gateway's `CSP.ini` is mounted
+  read-only. If `SYS` still works for `CSPSystem` then, the log says so and the container is unhealthy.
+
+**Dependencies**
+
+- Bump the minor-and-patch group with 14 updates: @tabler/icons-react 3.49.0 to 3.53.0, @tanstack/react-query 5.104.3 to 5.108.4, zustand 5.0.15 to 5.1.0, @axe-core/playwright 4.14.0 to 4.14.1, @playwright/test 1.64.1 to 1.65.1, @testing-library/user-event 14.6.8 to 14.6.13, @types/react 19.3.0 to 19.3.3, eslint 10.13.0 to 10.16.0, eslint-plugin-react-refresh 0.5.7 to 0.5.8, globals 17.13.0 to 17.14.0, postcss 8.5.30 to 8.5.34, prettier 3.9.10 to 3.10.1, typescript-eslint 8.71.2 to 8.74.0, vitest 5.0.5 to 5.1.2.
+
 ## 1.7.4 - Forms IRIS refused, and logs that rotate (27 December 2026)
 
 **A refused `IRIS_PASSWORD` no longer leaves SYS in force**
