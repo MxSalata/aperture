@@ -241,6 +241,10 @@ function assertSupportedApi(info: Info, url: string): void {
 export const BASIC_NOT_KEPT =
   'Signed out by the reload: with Basic authentication the password is kept in memory only. JWT sessions (IRIS 2026.2) survive a reload.';
 
+/** Shown when the instance did not answer a sign-out: until its tokens expire, a copy of them still works. */
+export const NOT_CONFIRMED =
+  'Signed out of this tab, but the instance did not confirm it. The session there ends by itself when its tokens expire, by default within 15 minutes.';
+
 /**
  * Whether the access token expires within the next 20 seconds: time to refresh it, so that no request
  * goes out with a token that dies on the way.
@@ -289,21 +293,25 @@ function takeTokens(s: SessionState): TakenTokens | null {
 }
 
 /**
- * Ends a session on its instance (best effort), after a refresh still under way. Nobody waits for it, so
- * the tab may be closed before it is out: hence `keepalive`.
+ * Ends a session on its instance, after a refresh still under way, and says whether it has ended there.
+ * IRIS 2026.2 takes the sign-out from any access token of the session, also one that expired while the
+ * tab was idle, and ends both tokens; a 401 means that it no longer knows the session. So nothing is
+ * refreshed for it first (`e2e/live/sign-out.spec.ts`). Nobody waits for it, so the tab may be closed
+ * before it is out: hence `keepalive`.
  */
-async function revoke(base: string, taken: TakenTokens): Promise<void> {
+async function revoke(base: string, taken: TakenTokens): Promise<boolean> {
   const { accessToken, refreshToken } = (await taken.next) ?? taken;
   try {
-    await fetch(`${base}/logout`, {
+    const res = await fetch(`${base}/logout`, {
       method: 'POST',
       headers: { ...jsonHeaders(), Authorization: `Bearer ${accessToken}` },
       credentials: 'omit',
       keepalive: true,
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
+    return res.ok || res.status === 401;
   } catch {
-    /* best effort */
+    return false;
   }
 }
 
@@ -506,7 +514,13 @@ export const useSession = create<SessionState>()(
         releaseSession();
         // Everything cached belongs to the user/instance that just ended.
         resetInstanceState();
-        if (taken && opts?.remote !== false) void revoke(apiBase(s.baseUrl), taken);
+        if (!taken || opts?.remote === false) return;
+        const ended = currentSignIn();
+        void revoke(apiBase(s.baseUrl), taken).then((confirmed) => {
+          // For the person who signed out, and not once somebody has signed in again.
+          if (!confirmed && currentSignIn() === ended && get().status === 'anonymous')
+            set({ endedReason: NOT_CONFIRMED });
+        });
       },
 
       loadInfo: async () => {

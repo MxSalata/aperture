@@ -3,6 +3,7 @@ import {
   accounts,
   findAccount,
   infoFor,
+  isRevoked,
   issueToken,
   parseToken,
   revokeSession,
@@ -71,10 +72,10 @@ export const generalHandlers = [
 
   http.post('*/api/admin/logout', async ({ request }) => {
     const header = request.headers.get('authorization') ?? '';
-    if (header.startsWith('Bearer ')) {
-      const p = parseToken(header.slice(7));
-      if (p) revokeSession(p.sid);
-    }
+    const p = header.startsWith('Bearer ') ? parseToken(header.slice(7)) : null;
+    // Any access token of a session it knows, also an expired or a replaced one (IRIS 2026.2).
+    if (p?.typ !== 'access' || isRevoked(p.sid)) return unauthorized();
+    revokeSession(p.sid);
     // IRIS answers 200 with an empty body.
     return new HttpResponse(null, { status: 200 });
   }),

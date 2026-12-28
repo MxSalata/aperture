@@ -6,9 +6,10 @@ import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { server } from '@/mocks/node';
 import { resetDb } from '@/mocks/db';
+import { issueToken } from '@/mocks/auth';
 import { api, resetClients, result } from '@/api/client';
 import { queryClient } from '@/query';
-import { useSession } from '../session';
+import { NOT_CONFIRMED, useSession } from '../session';
 import { claimSession, DUPLICATE_TAB_REASON, releaseSession } from '../sessionLock';
 import { RequireAuth } from '@/features/shell/RequireAuth';
 
@@ -16,7 +17,9 @@ import { RequireAuth } from '@/features/shell/RequireAuth';
  * Token lifetime as IRIS for Health 2026.2 (Build 221U) handles it, measured on the instance:
  * access tokens live 60 s and refresh tokens 900 s; a refresh issues a new pair and the previous
  * access token stops working at once; replaying a refresh token that was already used revokes the
- * whole session. The mock implements the same rules; these tests hold the portal to them.
+ * whole session. A sign-out is taken from any access token of the session, also one that has expired or
+ * was replaced, and ends both tokens; for a session it no longer knows, IRIS answers 401. The mock
+ * implements the same rules; these tests hold the portal to them.
  */
 const BASE = 'http://iris.test';
 const API = `${BASE}/api/admin`;
@@ -78,6 +81,98 @@ describe('the mock rotates tokens as IRIS does', () => {
     expect((await post('/refresh', { refresh_token: t1.refresh_token })).status).toBe(401);
     expect(await info(t2.access_token)).toBe(401);
     expect((await post('/refresh', { refresh_token: t2.refresh_token })).status).toBe(401);
+  });
+});
+
+describe('the mock signs out as IRIS does', () => {
+  const login = async () =>
+    (await (await post('/login', { user: '_SYSTEM', password: 'SYS' })).json()) as {
+      access_token: string;
+      refresh_token: string;
+    };
+  const logout = async (bearer?: string) => (await post('/logout', {}, bearer)).status;
+
+  it('ends the session it is asked to, and no other of the same account', async () => {
+    const [one, other] = [await login(), await login()];
+    expect(await logout(one.access_token)).toBe(200);
+    expect(await info(one.access_token)).toBe(401);
+    expect((await post('/refresh', { refresh_token: one.refresh_token })).status).toBe(401);
+    expect(await info(other.access_token)).toBe(200);
+    // There is nothing left to end, nor was there for a token IRIS never issued.
+    expect(await logout(one.access_token)).toBe(401);
+    expect(await logout('garbage')).toBe(401);
+    expect(await logout()).toBe(401);
+  });
+
+  it('takes an access token that a refresh has replaced, or that has expired', async () => {
+    const first = await login();
+    const second = (await (await post('/refresh', { refresh_token: first.refresh_token })).json()) as {
+      access_token: string;
+    };
+    expect(await info(first.access_token)).toBe(401);
+    expect(await logout(first.access_token)).toBe(200);
+    expect(await info(second.access_token)).toBe(401);
+
+    const idle = issueToken('_SYSTEM', 'access', -5, 'idle');
+    const refresh = issueToken('_SYSTEM', 'refresh', 840, 'idle');
+    expect(await info(idle)).toBe(401);
+    expect(await logout(idle)).toBe(200);
+    expect((await post('/refresh', { refresh_token: refresh })).status).toBe(401);
+  });
+});
+
+describe('a sign-out the instance does not confirm', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 40));
+  const signOut = async () => {
+    await useSession.getState().logout();
+    await settle();
+  };
+
+  it.each([
+    ['cannot be reached', () => HttpResponse.error()],
+    ['has a gateway answer for it', () => new HttpResponse('Bad Gateway', { status: 502 })],
+  ])('is told of on the sign-in page when the instance %s', async (_when, answer) => {
+    await signIn();
+    server.use(http.post(`${API}/logout`, answer));
+    await signOut();
+    expect(useSession.getState()).toMatchObject({
+      status: 'anonymous',
+      accessToken: null,
+      endedReason: NOT_CONFIRMED,
+    });
+  });
+
+  it('is no matter when it was confirmed, or when the instance no longer knew the session', async () => {
+    await signIn();
+    await signOut();
+    expect(useSession.getState().endedReason).toBeNull();
+    await signIn();
+    await post('/logout', {}, useSession.getState().accessToken!);
+    await signOut();
+    expect(useSession.getState().endedReason).toBeNull();
+  });
+
+  it('is not told to somebody who has signed in since', async () => {
+    await signIn();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    server.use(
+      http.post(
+        `${API}/logout`,
+        async () => {
+          await gate;
+          return HttpResponse.error();
+        },
+        { once: true },
+      ),
+    );
+    await useSession.getState().logout();
+    await signIn();
+    release();
+    await settle();
+    expect(useSession.getState()).toMatchObject({ status: 'authenticated', endedReason: null });
+    await signOut();
+    expect(useSession.getState().endedReason).toBeNull();
   });
 });
 

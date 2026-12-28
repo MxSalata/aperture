@@ -111,7 +111,12 @@ login(auth = auto)
     sessionStorage and so the refresh token, and the second tab to refresh would get both sessions
     revoked. The tab that signed in holds a Web Lock named after its session; a copy finds it taken
     and drops its tokens locally (no remote logout, which would end the original too). A restored
-    JWT session is not used before this is settled.
+    JWT session is not used before this is settled;
+  - a sign-out takes effect in the tab at once and then tells the instance, after a refresh still under
+    way. It needs no fresh token: IRIS takes it from any access token of the session, also an expired or
+    a replaced one, and ends both tokens; a `401` means that it no longer knows the session
+    (`e2e/live/sign-out.spec.ts`). When the instance does not answer, the login page says so, and that
+    the session there ends when its tokens expire.
   If the refresh fails the session ends with a reason that the login page shows.
 - **Basic.** Credentials are sent on every request. Because the browser would otherwise show its
   native login dialog on a `401` with `WWW-Authenticate: Basic`, nginx strips that header
