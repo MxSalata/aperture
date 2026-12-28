@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router';
 import { DataTable, type ColumnDef } from '../DataTable';
+import { downloadText } from '@/lib/download';
+
+vi.mock('@/lib/download', () => ({ downloadText: vi.fn() }));
 
 interface Row {
   name: string;
@@ -67,5 +70,32 @@ describe('DataTable', () => {
     expect(row).toHaveAttribute('tabindex', '0');
     expect(row).not.toHaveAttribute('aria-label');
     expect(row).toHaveAttribute('data-row-label', 'Open alpha');
+  });
+
+  it('exports no secret: neither under a secret key, nor in a row named after one', () => {
+    const settings = [
+      { Name: 'ApiKey', Value: 'hunter2', DefaultValue: 'hunter1' },
+      { Name: 'PoolSize', Value: '2', DefaultValue: '1' },
+    ];
+    mount(
+      <DataTable
+        data={settings}
+        columns={[
+          { accessorKey: 'Name', header: 'Setting' },
+          { accessorKey: 'Value', header: 'Value' },
+          { accessorKey: 'DefaultValue', header: 'Default' },
+        ]}
+        exportName="settings"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /CSV/ }));
+    const text = vi.mocked(downloadText).mock.lastCall![1];
+    expect(text).not.toContain('hunter');
+    expect(text.slice(1).split('\r\n')).toEqual([
+      'Setting,Value,Default',
+      'ApiKey,••••••••,••••••••',
+      'PoolSize,2,1',
+      '',
+    ]);
   });
 });

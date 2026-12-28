@@ -273,7 +273,11 @@ variables; the VS Code REST Client extension and the JetBrains HTTP client both 
 `Authorization: Basic {{username}} {{password}}`) and `curlCommand` (`-u user`, which asks for the
 password). The base URL of a connection profile is made absolute against the page origin, so the
 same-origin deployments export a usable URL. The password never leaves the browser, and the
-builders pass a body through `redactDeep` first. This is Ideas Portal idea DPI-I-813 done in the
+builders pass a body through `redactDeep` first; while the body typed in the Explorer is not valid
+JSON there is no request, since a secret in it cannot be told from the rest. A description comes from
+the instance, so its text is taken as text: exactly one slash leads a path (`@other.host/x` after the
+base URL would send the password elsewhere), white space and control characters in it are encoded, and a
+comment stays on its line. This is Ideas Portal idea DPI-I-813 done in the
 portal; the REST services drawer and the Explorer (page header, and one section per operation)
 are its screens.
 
@@ -589,7 +593,8 @@ Three rules sit at the render boundary rather than in individual screens:
   to its old → new table. Keys are compared without `_`/`-`, so OAuth/JWT payloads
   (`access_token`, `refresh_token`, `registration_access_token`) are covered; every string inside
   an object held under a secret key (`Secret`, `WalletSecretConfig`) is hidden; and in a
-  name/value list (process variables) a secret `Name` hides its `Value`. Configuration keys that
+  name/value list (process variables, the settings of a production's host) a secret `Name` hides its
+  `Value` and `DefaultValue`, in a CSV export too. Configuration keys that
   merely mention a secret word (`PasswordNeverExpires`, `PrivateKeyFile`, `AccessTokenInterval`,
   `…_signed_response_alg`) pass through; the rule is unit-tested against the specification's
   vocabulary.

@@ -7,7 +7,7 @@ describe('Explorer operations as requests', () => {
   it('takes the typed values, the examples of required parameters and the privileges', async () => {
     const doc = await loadSpec();
     const op = findIndexedOperation('POST', '/v2/database-dir/compact')!;
-    const r = operationRequest(op, doc);
+    const r = operationRequest(op, doc)!;
     expect(r).toMatchObject({
       name: 'POST /v2/database-dir/compact',
       method: 'POST',
@@ -28,29 +28,31 @@ describe('Explorer operations as requests', () => {
       },
     ]);
     expect(JSON.parse(r.body!)).toHaveProperty('TargetFreeSpace');
-    const typed = operationRequest(op, doc, { dir: '/data/user/' }, '{"TargetFreeSpace": 5}');
+    const typed = operationRequest(op, doc, { dir: '/data/user/' }, '{"TargetFreeSpace": 5}')!;
     expect(typed.query[0].value).toBe('/data/user/');
     expect(typed.body).toBe('{\n  "TargetFreeSpace": 5\n}');
   });
 
-  it('redacts a secret typed into the body and keeps text that is not JSON', async () => {
+  it('redacts a secret typed into the body, and gives no request while the body is not JSON', async () => {
     const doc = await loadSpec();
     const op = findIndexedOperation('POST', '/v2/security/user')!;
-    const r = operationRequest(op, doc, {}, '{"Name":"jdoe","Password":"hunter2"}');
+    const r = operationRequest(op, doc, {}, '{"Name":"jdoe","Password":"hunter2"}')!;
     expect(r.body).not.toContain('hunter2');
     expect(JSON.parse(r.body!).Name).toBe('jdoe');
-    expect(operationRequest(op, doc, {}, '{not json').body).toBe('{not json');
-    // A body that does not parse while it is being edited is exported as typed, but not its secrets.
-    const typo = operationRequest(op, doc, {}, '{"Name":"jdoe","Password":"hunter2",}');
-    expect(typo.body).toBe('{"Name":"jdoe","Password":"••••••••",}');
-    const quote = operationRequest(op, doc, {}, '{"Name": "jdoe, "Password": hunter2}');
-    expect(quote.body).toBe('{"Name": "jdoe, "Password": ••••••••}');
+    // In text that does not parse, a secret cannot be told from the rest: nested, or named by a sibling.
+    for (const text of [
+      '{"Name":"jdoe","Password":"hunter2",}',
+      '{"Secret": {"Value": "hunter2"},}',
+      '{"Name": "ApiKey", "Value": "hunter2",}',
+      '{not json',
+    ])
+      expect(operationRequest(op, doc, {}, text), text).toBeNull();
   });
 
   it('sends a moved operation where IRIS serves it', async () => {
     const doc = await loadSpec();
     const op = findIndexedOperation('POST', '/v2/security/oauth2/revoke')!;
-    expect(operationRequest(op, doc).path).toBe('/api/admin/v2/security/oauth2/server/revoke');
+    expect(operationRequest(op, doc)!.path).toBe('/api/admin/v2/security/oauth2/server/revoke');
   });
 
   it('builds one request per operation, without a body for reads', async () => {

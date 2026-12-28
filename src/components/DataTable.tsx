@@ -46,7 +46,7 @@ import dayjs from 'dayjs';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { toCsv } from '@/lib/csv';
-import { redactDeep } from '@/lib/redact';
+import { redactCell } from '@/lib/redact';
 import { downloadText } from '@/lib/download';
 
 export type { ColumnDef };
@@ -288,7 +288,7 @@ export function DataTable<T>({
     const headers = cols.map((c) => (typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id));
     const body = table
       .getPrePaginationRowModel()
-      .rows.map((r) => cols.map((c) => redactDeep(r.getValue(c.id), c.id).value));
+      .rows.map((r) => cols.map((c) => redactCell(r.original, c.id, r.getValue(c.id))));
     downloadText(
       `${exportName}-${dayjs().format('YYYYMMDD-HHmmss')}.csv`,
       toCsv(headers, body),

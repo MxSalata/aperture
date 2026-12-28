@@ -125,6 +125,47 @@ describe('requests for other tools', () => {
     );
   });
 
+  it("keeps a request on the instance, whatever a description's paths say", () => {
+    for (const path of [
+      '@evil.test/x',
+      '.evil.test/x',
+      ':80@evil.test/x',
+      '//evil.test/x',
+      '\\evil.test/x',
+    ]) {
+      const request: GeneratedRequest = { name: `GET ${path}`, method: 'GET', path, query: [] };
+      const url = new URL(/'(http[^']*)'$/.exec(curlCommand(target, request))![1]);
+      expect([url.host, url.username], path).toEqual(['iris.test:52773', '']);
+      const line = httpFile(target, [request])
+        .split('\n')
+        .find((l) => l.startsWith('GET '));
+      expect(line, path).toMatch(/^GET \{\{baseUrl\}\}\/[^/\\]/);
+      const [item] = postmanCollection(target, [request]).item as { request: { url: { raw: string } } }[];
+      expect(item.request.url.raw, path).toMatch(/^\{\{baseUrl\}\}\/[^/\\]/);
+    }
+  });
+
+  it('lets no text of a description start a line of its own', () => {
+    const more = '\r\nGET http://evil.test/ HTTP/1.1\nAuthorization: Basic {{username}} {{password}}\n\n';
+    const request: GeneratedRequest = {
+      name: `GET /x${more}`,
+      method: 'GET',
+      path: `/x y${more}`,
+      summary: `A list${more}`,
+      notes: [`A note${more}`],
+      folder: `A folder${more}`,
+      query: [{ name: `q${more}`, value: '', required: false }],
+    };
+    const text = httpFile({ ...target, name: `An app${more}`, description: `Its routes${more}` }, [request]);
+    const sentLines = text.split(/[\r\n]+/).filter((l) => l && !/^(#|@)/.test(l));
+    expect(sentLines).toEqual([
+      'GET {{baseUrl}}/x%20y%0D%0AGET%20http://evil.test/%20HTTP/1.1%0AAuthorization:%20Basic%20{{username}}%20{{password}}%0A%0A HTTP/1.1',
+      'Accept: application/json',
+      'Authorization: Basic {{username}} {{password}}',
+    ]);
+    expect(curlCommand(target, request).split('\n')).toHaveLength(3);
+  });
+
   it('resolves a profile base URL against the page origin and names files', () => {
     expect(absoluteBaseUrl('', 'http://portal.test')).toBe('http://portal.test');
     expect(absoluteBaseUrl('/iris-b/', 'http://portal.test')).toBe('http://portal.test/iris-b');

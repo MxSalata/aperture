@@ -143,6 +143,12 @@ function RequestForTools({
   const request = useMemo(() => operationRequest(op, doc, query, body), [op, doc, query, body]);
   const target: ExportTarget = { ...session, name: `${op.method} ${op.path}`, description: op.summary };
   const stem = fileStem(`${op.method} ${op.path.replace(/^\/v2\//, '')}`);
+  if (!request)
+    return (
+      <Text size="sm" c="dimmed">
+        The request appears here once the body is valid JSON.
+      </Text>
+    );
   return (
     <Tabs defaultValue="curl" keepMounted={false}>
       <Tabs.List>

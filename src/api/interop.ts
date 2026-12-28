@@ -1,3 +1,4 @@
+import { redactDeep } from '@/lib/redact';
 import { sessionFetch } from './sessionFetch';
 
 /**
@@ -223,12 +224,12 @@ export const fetchHostJobs = (ns: string, production: string, host: string) =>
     missing: MISSING,
   });
 
-/** A host's settings, by its item id (the name answers 404). */
+/** A host's settings, by its item id (the name answers 404); those named after a secret without their value. */
 export const fetchHostSettings = (ns: string, production: string, itemId: string) =>
   sessionFetch<{ children?: ProductionSetting[] }>(
     `${V}/${enc(ns)}/productions/${enc(production)}/${enc(itemId)}`,
     { missing: MISSING },
-  ).then((r) => r?.children ?? []);
+  ).then((r) => redactDeep(r?.children ?? []).value);
 
 /**
  * Start, stop or recover a production, or start or stop one of its hosts (`hostId`, the item id). The

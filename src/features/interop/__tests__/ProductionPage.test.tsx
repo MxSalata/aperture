@@ -167,4 +167,25 @@ describe('the production screen', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Messages' }));
     expect(await screen.findByRole('columnheader', { name: /Body id/ })).toBeInTheDocument();
   });
+
+  it('hides the value of a setting that is a password', async () => {
+    server.use(
+      http.get('*/api/interop-editors/v7/:ns/productions/:production/:item', ({ params }) =>
+        params.item === 'connections'
+          ? undefined // the mock's own answer
+          : HttpResponse.json({
+              children: [
+                { Name: 'HTTPServer', Value: 'lab.test', DefaultValue: '' },
+                { Name: 'ApiKey', Value: 'hunter2', DefaultValue: 'hunter1' },
+              ],
+            }),
+      ),
+    );
+    await open('_SYSTEM');
+    fireEvent.click(await screen.findByRole('button', { name: /^HL7\.Router\.ADT\b/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
+    expect(await screen.findByText('lab.test')).toBeInTheDocument();
+    expect(screen.getByText('ApiKey')).toBeInTheDocument();
+    expect(screen.queryByText(/hunter/)).toBeNull();
+  });
 });

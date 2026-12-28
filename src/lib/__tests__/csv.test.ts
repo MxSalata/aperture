@@ -19,6 +19,24 @@ describe('csv export', () => {
     expect(csvCell('-5 degrees')).toBe("'-5 degrees");
     expect(csvCell(-5)).toBe('-5');
   });
+  it('neutralises a formula that a spreadsheet separating by semicolon or tab would find inside a cell', () => {
+    // Quoted as well, though such a spreadsheet does not see the quotes of a cell in the middle of a line.
+    expect(csvCell('x;=1+1')).toBe(`"x;'=1+1"`);
+    expect(csvCell('x\t@SUM(A1)')).toBe(`"x\t'@SUM(A1)"`);
+    expect(csvCell('x\n=1+1')).toBe(`"x\n'=1+1"`);
+    expect(csvCell('x\r\n;  +1+1')).toBe(`"x\r\n;  '+1+1"`);
+    expect(csvCell('a;=1;=2')).toBe(`"a;'=1;'=2"`);
+    expect(csvCell({ note: 'x;=1+1' })).toBe(`"{""note"":""x;'=1+1""}"`);
+    expect(csvCell('x;"=1+1')).toBe(`"x;""'=1+1"`);
+    // A space in front does not save it either.
+    expect(csvCell('  =1+1')).toBe("  '=1+1");
+    expect(csvCell('\tplain')).toBe(`"'\tplain"`);
+  });
+  it('leaves what cannot start a formula as it is', () => {
+    expect(csvCell('a=b; c - d')).toBe('"a=b; c - d"');
+    expect(csvCell('5;-5; -2.5')).toBe('"5;-5; -2.5"');
+    expect(csvCell('jdoe@example.test')).toBe('jdoe@example.test');
+  });
   it('writes a BOM, a header row and CRLF line ends', () => {
     expect(
       toCsv(

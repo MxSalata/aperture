@@ -35,6 +35,12 @@ export function redactField(key: string, value: unknown): unknown {
   return typeof value === 'string' && value !== '' && isSecretKey(key) ? REDACTED : value;
 }
 
+/** The name a name/value row carries. */
+function rowName(row: unknown): string | undefined {
+  const o = (row ?? {}) as Record<string, unknown>;
+  return typeof o.Name === 'string' ? o.Name : typeof o.name === 'string' ? o.name : undefined;
+}
+
 /**
  * Deep copy of `value` with every secret string replaced. Returns the number of values
  * hidden so the UI can say that something was withheld rather than silently omit it.
@@ -42,7 +48,8 @@ export function redactField(key: string, value: unknown): unknown {
  *
  * Inside an object or array held under a secret key (`Secret`, `WalletSecretConfig`) every
  * string is secret material, whatever its own key; and in a name/value list (process
- * variables) the secret word is in the sibling `Name`, so `Value` is hidden by it.
+ * variables, a production host's settings) the secret word is in the sibling `Name`, so
+ * `Value` and `DefaultValue` are hidden by it.
  */
 export function redactDeep<T>(value: T, key?: string): { value: T; count: number } {
   let count = 0;
@@ -58,11 +65,11 @@ export function redactDeep<T>(value: T, key?: string): { value: T; count: number
     if (Array.isArray(v)) return v.map((x) => walk(x, k, underSecret));
     if (v && typeof v === 'object' && !(v instanceof Date)) {
       const o = v as Record<string, unknown>;
-      const name = typeof o.Name === 'string' ? o.Name : typeof o.name === 'string' ? o.name : undefined;
+      const name = rowName(o);
       const secretValue = name !== undefined && isSecretKey(name);
       const out: Record<string, unknown> = {};
       for (const [ck, x] of Object.entries(o))
-        out[ck] = walk(x, ck, secret || (secretValue && /^value$/i.test(ck)));
+        out[ck] = walk(x, ck, secret || (secretValue && /^(default)?value$/i.test(ck)));
       return out;
     }
     return v;
@@ -70,42 +77,7 @@ export function redactDeep<T>(value: T, key?: string): { value: T; count: number
   return { value: walk(value, key, false) as T, count };
 }
 
-// A key in text that is not valid JSON (a body being edited), quoted or bare, and its colon. Each
-// key is found on its own, so a missing quote earlier in the text cannot hide a later one.
-const TEXT_KEY = /(["']?)([A-Za-z_$][\w$-]*)\1\s*:\s*/g;
-
-/**
- * The value that starts at `from` and its masked form: a quoted value up to its closing quote
- * or, when that is missing, the end of its line; an unquoted one up to the next comma, brace,
- * bracket or line end. Nested values and JSON literals are left for their own keys.
- */
-function maskedValue(text: string, from: number): { end: number; masked: string } | undefined {
-  const q = text[from];
-  if (q === '"' || q === "'") {
-    let i = from + 1;
-    while (i < text.length && text[i] !== q && text[i] !== '\n')
-      i += text[i] === '\\' && text[i + 1] !== '\n' ? 2 : 1;
-    if (i === from + 1) return undefined;
-    return text[i] === q
-      ? { end: i + 1, masked: `${q}${REDACTED}${q}` }
-      : { end: Math.min(i, text.length), masked: `${q}${REDACTED}` };
-  }
-  const value = /^[^,}\]\n]*/.exec(text.slice(from))![0].trimEnd();
-  if (value === '' || /^[{[]/.test(value) || /^(true|false|null)$/.test(value)) return undefined;
-  return { end: from + value.length, masked: REDACTED };
-}
-
-/** Redact the secret values in text that does not parse as JSON, by the same keys. */
-export function redactText(text: string): string {
-  const key = new RegExp(TEXT_KEY);
-  let out = '';
-  let done = 0;
-  for (let m = key.exec(text); m; m = key.exec(text)) {
-    if (!isSecretKey(m[2])) continue;
-    const value = maskedValue(text, key.lastIndex);
-    if (!value) continue;
-    out += text.slice(done, key.lastIndex) + value.masked;
-    done = key.lastIndex = value.end;
-  }
-  return out + text.slice(done);
+/** One cell of a table: `value`, read from `row` under `key`, hidden by its key or by the row's name. */
+export function redactCell(row: unknown, key: string, value: unknown): unknown {
+  return redactDeep<Record<string, unknown>>({ Name: rowName(row), [key]: value }).value[key];
 }

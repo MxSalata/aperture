@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSecretKey, redactDeep, redactField, redactText, REDACTED } from '../redact';
+import { isSecretKey, redactCell, redactDeep, redactField, REDACTED } from '../redact';
 
 describe('isSecretKey', () => {
   it('matches the secret vocabulary of the SysAdmin API', () => {
@@ -133,42 +133,22 @@ describe('settings that end in a secret word', () => {
   });
 });
 
-describe('redactText', () => {
-  it('hides secret values in a body that does not parse, and keeps the rest as typed', () => {
-    expect(redactText('{"Name":"bob","Password":"hunter2",}')).toBe(
-      `{"Name":"bob","Password":"${REDACTED}",}`,
-    );
-    expect(redactText("{Name: 'bob', ClientSecret: 'a\\'b' PasswordNeverExpires: \"1\"")).toBe(
-      `{Name: 'bob', ClientSecret: '${REDACTED}' PasswordNeverExpires: "1"`,
-    );
+describe('name/value rows', () => {
+  const setting = { Name: 'ApiKey', Value: 'hunter2', DefaultValue: 'hunter1', Category: 'Basic' };
+
+  it('hide the value and the default value of a row named after a secret', () => {
+    expect(redactDeep([setting]).value).toEqual([{ ...setting, Value: REDACTED, DefaultValue: REDACTED }]);
+    expect(redactDeep([{ ...setting, Name: 'PoolSize' }]).count).toBe(0);
   });
 
-  it('hides a value whose closing quote is missing, up to the end of its line', () => {
-    expect(redactText('{\n  "Password": "hunter2\n  "Name": "bob"\n')).toBe(
-      `{\n  "Password": "${REDACTED}\n  "Name": "bob"\n`,
-    );
-    expect(redactText('{"access_token": "abc", "Password": ""')).toBe(
-      `{"access_token": "${REDACTED}", "Password": ""`,
-    );
-  });
-
-  it('finds a secret key after an earlier value lost its closing quote', () => {
-    expect(redactText('{"Name": "bob, "Password": "hunter2"}')).toBe(
-      `{"Name": "bob, "Password": "${REDACTED}"}`,
-    );
-    expect(redactText('{"Note": "x\\", "Password": "hunter2"}')).toBe(
-      `{"Note": "x\\", "Password": "${REDACTED}"}`,
-    );
-    expect(redactText('{"Note": "x\\\\\\", "Password": "hunter2"}')).not.toContain('hunter2');
-  });
-
-  it('hides a value typed without quotes, and leaves literals and nested values to their keys', () => {
-    expect(redactText('{"Password": hunter2, "Name": "x"}')).toBe(`{"Password": ${REDACTED}, "Name": "x"}`);
-    expect(redactText('{ClientSecret: s3 cr3t }')).toBe(`{ClientSecret: ${REDACTED} }`);
-    expect(redactText('{"Password":\n  hunter2\n}')).toBe(`{"Password":\n  ${REDACTED}\n}`);
-    expect(redactText('{"ChangePassword": true, "Password": null,}')).toBe(
-      '{"ChangePassword": true, "Password": null,}',
-    );
-    expect(redactText('{"Secret": {"Password": "p"},}')).toBe(`{"Secret": {"Password": "${REDACTED}"},}`);
+  it('hide it in a single cell too', () => {
+    expect(redactCell(setting, 'Value', setting.Value)).toBe(REDACTED);
+    expect(redactCell(setting, 'DefaultValue', setting.DefaultValue)).toBe(REDACTED);
+    expect(redactCell(setting, 'Name', setting.Name)).toBe('ApiKey');
+    expect(redactCell(setting, 'Category', setting.Category)).toBe('Basic');
+    // By its own name, as before, whatever the row is.
+    expect(redactCell({ n: 1 }, 'ClientSecret', 's')).toBe(REDACTED);
+    expect(redactCell({ Name: 'x' }, 'Value', 'plain')).toBe('plain');
+    expect(redactCell(null, 'Value', 5)).toBe(5);
   });
 });
