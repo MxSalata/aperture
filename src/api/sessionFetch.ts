@@ -36,6 +36,8 @@ export interface SessionFetchInit {
   body?: unknown;
   /** What to say when the application itself is missing (404 without an answer of its own). */
   missing?: string;
+  /** What to make of an answer, an error too, before anything reads, records or shows it. */
+  clean?: <A>(answer: A) => A;
   /** A POST that changes nothing (a search): allowed in a read-only tab, not recorded as a change. */
   read?: boolean;
 }
@@ -95,13 +97,16 @@ export async function sessionFetch<T>(path: string, init: SessionFetchInit = {})
     });
   }
 
-  const text = await signIn.wait(res.text());
+  const raw = await signIn.wait(res.text());
   signIn.check();
+  const clean = init.clean ?? ((answer) => answer);
+  let text = raw;
   let json: unknown;
   try {
-    json = text ? JSON.parse(text) : undefined;
+    json = raw ? clean(JSON.parse(raw) as unknown) : undefined;
   } catch {
     json = undefined;
+    text = clean(raw);
   }
   const n = json === undefined ? { errors: [], summary: '' } : normalizeErrors(json);
   if (write) {

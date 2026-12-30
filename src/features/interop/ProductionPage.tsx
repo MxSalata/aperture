@@ -1,7 +1,7 @@
 import { Alert, Badge, Drawer, Group, Stack, Tabs, Text } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   categoriesOf,
@@ -41,7 +41,7 @@ import { RefreshControl } from '@/components/RefreshControl';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Timestamp } from '@/components/Timestamp';
 import { parseIrisDate } from '@/lib/format';
-import { REDACTED } from '@/lib/redact';
+import { hiddenNote } from '@/lib/redact';
 import { HostCounts } from './ProductionsPage';
 import { HostStateButton, ProductionRecoverButton, ProductionStateButton } from './actions';
 import { useInteropPrivileges } from './useInteropPrivileges';
@@ -224,6 +224,16 @@ function HostConnections({ item, all }: { item: ProductionItem; all: ItemConnect
   );
 }
 
+/** Says that Aperture hides something in what is shown beside it, when it does. */
+function HiddenNote({ shown }: { shown: unknown }) {
+  const note = useMemo(() => hiddenNote(shown), [shown]);
+  return note ? (
+    <Text size="xs" c="dimmed">
+      {note}
+    </Text>
+  ) : null;
+}
+
 /** What a drawer tab shows in place of its table when IRIS reports the account may not read it. */
 function NotAllowed({ what }: { what: string }) {
   return (
@@ -320,6 +330,7 @@ function HostDrawer({
                 : []),
             ]}
           />
+          <HiddenNote shown={item.comment} />
           <Tabs value={tab} onChange={setTab} keepMounted={false}>
             <Tabs.List>
               <Tabs.Tab value="log">Event log</Tabs.Tab>
@@ -336,6 +347,7 @@ function HostDrawer({
                       {`The newest ${HOST_LOG_LIMIT} entries: IRIS returns no older ones here.`}
                     </Text>
                   ) : null}
+                  <HiddenNote shown={log.data?.entries.map((e) => e.Text)} />
                   <DataTable
                     data={log.data?.entries}
                     columns={logColumns}
@@ -391,13 +403,9 @@ function HostDrawer({
             </Tabs.Panel>
             <Tabs.Panel value="settings" pt="sm">
               <Stack gap="xs">
-                {settings.data?.count ? (
-                  <Text size="xs" c="dimmed">
-                    {`${REDACTED} stands for a password, token or key that Aperture hides (${settings.data.count} here), also inside a longer text.`}
-                  </Text>
-                ) : null}
+                <HiddenNote shown={settings.data?.map((s) => [s.Value, s.DefaultValue])} />
                 <DataTable
-                  data={settings.data?.settings}
+                  data={settings.data}
                   columns={settingColumns}
                   loading={settings.isPending}
                   error={settings.error}
@@ -619,6 +627,7 @@ export default function ProductionPage() {
               }`}
             </Text>
           ) : null}
+          <HiddenNote shown={rows.map((r) => [r.comment, r.errors?.last?.Text])} />
           <DataTable
             stateKey="production-hosts"
             exportName={`hosts-${production}`}

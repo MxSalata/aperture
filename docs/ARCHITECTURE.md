@@ -416,11 +416,16 @@ they mean, were recorded on IRIS for Health 2026.2 (`docs/verification/2026-10-1
   whatever production the URL names, and the screen says so. A refresh reads the logs again once they are 30 s
   old, and an account without `readEventLog` (or `readMessages`, `readQueue`) is not sent those reads.
 - **Host routes take the item id** for settings (a name answers 404); log, messages and queue take the name.
-- **Secrets in settings.** IRIS returns every setting in clear. `redactSettings` (`lib/redact.ts`) hides the value of one
-  named after a secret, and inside a longer text only the secret: `ExtraHeaders` (`Name:value`, split at commas as
-  `EnsLib.HTTP.OutboundAdapter` splits it), `ProducerConfig` and the other JSON settings with the `password="..."` that Java's
-  login modules keep inside a string, connection attributes, and a password or key in an address. The Settings tab says how
-  many it hid.
+- **Secrets.** IRIS returns every setting in clear, and repeats an address with its password in event log entries and
+  error messages. All requests of this API go through one function (`ask` in `api/interop.ts`), which passes each answer,
+  an error too, through `redactAnswer` (`lib/redact.ts`) before anything reads, records or shows it. So the Settings tab, the
+  event log, the hosts table, comments, messages about failed requests, the Activity screen and every CSV file hide the same.
+  A setting named after a secret is hidden whole. In every other text only the secret goes: in `ExtraHeaders` (`Name:value`,
+  split at commas as `EnsLib.HTTP.OutboundAdapter` splits it), in JSON such as `ProducerConfig`, with its name/value lists and
+  the `password="..."` that Java's login modules keep inside a string, in connection attributes with the quotes and braces
+  ODBC allows, in command lines, and in addresses. Where nothing says for certain where the secret ends, the rest of the
+  text is hidden with it and says so. The page says how many secrets it hides. A secret under a name that says nothing of it,
+  or under none, is not found. The Logs, SQL and Audit screens show what IRIS holds as it is.
 - **Clocks.** Event log times and a queue's `TimeCreated` are the instance's wall clock; message `Date`s are UTC
   without a designator, so `utcInstant` adds one and `Timestamp` shows them on the instance's clock.
 - **Start and stop** (`POST {ns}/productions/production/state/{production}?state=start|stop`, `&hostID=` for one

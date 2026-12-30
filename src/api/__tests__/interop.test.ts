@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import {
   categoriesOf,
   controlRefusal,
   countByStatus,
   fetchConnections,
+  fetchHostJobs,
   fetchHostLog,
   fetchHostMessages,
   fetchHostQueue,
@@ -27,6 +30,7 @@ import {
 import { resetClients } from '../client';
 import { resetDb } from '@/mocks/db';
 import { resetInteropMock, setInteropPrivileges, troubleInteropMock } from '@/mocks/handlers/interop';
+import { server } from '@/mocks/node';
 import { useActivity } from '@/stores/activity';
 import { useReadOnly } from '@/stores/readOnly';
 import { NotSentError } from '@/lib/errors';
@@ -205,7 +209,7 @@ describe('the demo instance', () => {
     expect(await fetchHostQueue('INTEROP', 'HL7.Production', 'HL7.Out.PAS.TCP')).toEqual([]);
     const messages = await fetchHostMessages('INTEROP', 'HL7.Production', failing.name);
     expect(messages[0].Date).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/);
-    const { settings } = await fetchHostSettings('INTEROP', 'HL7.Production', failing.itemId);
+    const settings = await fetchHostSettings('INTEROP', 'HL7.Production', failing.itemId);
     expect(settings.find((s) => s.Name === 'Comment')?.Value).toBe('Results to the EPR');
     const connections = await fetchConnections('INTEROP', 'HL7.Production');
     const router = d.Items.find((i) => i.name === 'HL7.Router.ORU')!;
@@ -378,5 +382,68 @@ describe('the demo instance', () => {
     });
     await setProductionState('INTEROP', 'HL7.Production', 'start');
     expect(await fetchProductionStatus('INTEROP')).toEqual({ State: 1, ProdRunning: 'HL7.Production' });
+  });
+});
+
+describe('a secret in what IRIS says about a production', () => {
+  // As IRIS for Health 2026.2 writes a host's address into its error text.
+  const text = 'JDBC DSN : jdbc:postgresql://db.test:5432/lab?user=probe&password=hunter2';
+  const calls: [string, () => Promise<unknown>][] = [
+    ['info', fetchInteropInfo],
+    ['productions', () => fetchProductions('INTEROP')],
+    ['status', () => fetchProductionStatus('INTEROP')],
+    ['definition', () => fetchProduction('INTEROP', 'P')],
+    ['connections', () => fetchConnections('INTEROP', 'P')],
+    ['event log', () => fetchHostLog('INTEROP', 'P', 'H')],
+    ['messages', () => fetchHostMessages('INTEROP', 'P', 'H')],
+    ['queue', () => fetchHostQueue('INTEROP', 'P', 'H')],
+    ['jobs', () => fetchHostJobs('INTEROP', 'P', 'H')],
+    ['settings', () => fetchHostSettings('INTEROP', 'P', '1')],
+    ['start', () => setProductionState('INTEROP', 'P', 'start')],
+  ];
+
+  beforeEach(async () => {
+    resetDb();
+    resetClients();
+    useActivity.getState().clear();
+    await useSession
+      .getState()
+      .login({
+        connectionId: 't',
+        baseUrl: 'http://iris.test',
+        username: '_SYSTEM',
+        password: 'SYS',
+        auth: 'jwt',
+      });
+  });
+
+  it.each(calls)('is hidden in the answer: %s', async (_, call) => {
+    const row = { Id: 1, TimeLogged: 'x', Text: text, Stack: text, Name: 'DSN', Value: text, comment: text };
+    server.use(
+      http.all('*/api/interop-editors/*', () =>
+        HttpResponse.json({ Text: text, productions: [], Items: [row], children: [row], messages: [row] }),
+      ),
+    );
+    expect(JSON.stringify(await call())).not.toContain('hunter2');
+  });
+
+  it.each(calls)('is hidden in the error and in the activity: %s', async (_, call) => {
+    for (const body of [JSON.stringify({ errors: [{ error: text }], summary: text }), text]) {
+      server.use(http.all('*/api/interop-editors/*', () => new HttpResponse(body, { status: 500 })));
+      const error = await call().then(
+        () => undefined,
+        (e: Error) => e,
+      );
+      expect(error?.message).toContain('JDBC DSN');
+      expect(JSON.stringify([error, error?.message, useActivity.getState().entries])).not.toContain(
+        'hunter2',
+      );
+    }
+  });
+
+  it('has one way in: no request of this API goes round it', () => {
+    const source = readFileSync('src/api/interop.ts', 'utf8');
+    expect(source.match(/sessionFetch<|sessionFetch\(/g)).toHaveLength(1);
+    expect(source).not.toMatch(/\bfetch\(/);
   });
 });

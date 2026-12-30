@@ -12,6 +12,9 @@ import { resetInteropMock, setInteropPrivileges, troubleInteropMock } from '@/mo
 import { REDACTED } from '@/lib/redact';
 import { server } from '@/mocks/node';
 import { useSession } from '@/stores/session';
+import { downloadText } from '@/lib/download';
+
+vi.mock('@/lib/download', () => ({ downloadText: vi.fn() }));
 
 /** The production screen of the demo instance, signed in as `username`. */
 async function open(username: string, production = 'HL7.Production') {
@@ -208,5 +211,43 @@ describe('the production screen', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
     expect(await screen.findByText(`Accept:text/plain,X-Api-Key:${REDACTED}`)).toBeInTheDocument();
     expect(screen.getByText(/also inside a longer text/)).toHaveTextContent('(1 here)');
+  });
+
+  it('hides a password in the event log, the hosts table and both CSV files as in the settings', async () => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const d = new Date();
+    const now = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.000`;
+    const dsn = 'JDBC DSN : jdbc:postgresql://db.test:5432/lab?user=probe&password=';
+    const log = (id: number) => ({
+      Id: id,
+      TimeLogged: now,
+      Type: 'Error',
+      Job: '1',
+      Session: '',
+      Text: `${dsn}hunter2`,
+    });
+    server.use(
+      http.get('*/api/interop-editors/v7/:ns/productions/:production/HL7.Router.ADT/log', () =>
+        HttpResponse.json({ children: [log(2), log(1)] }),
+      ),
+    );
+    const saved: string[] = [];
+    vi.mocked(downloadText).mockImplementation((_, text) => void saved.push(text));
+
+    await open('_SYSTEM');
+    const row = await screen.findByRole('button', { name: /^HL7\.Router\.ADT\b/ });
+    expect(await within(row).findByText(`${dsn}${REDACTED}`)).toBeInTheDocument();
+    expect(screen.getByText(/stands for a password, token or key/)).toHaveTextContent('(1 here)');
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+
+    fireEvent.click(row);
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findAllByText(`${dsn}${REDACTED}`)).toHaveLength(2);
+    expect(within(drawer).getByText(/stands for a password, token or key/)).toHaveTextContent('(2 here)');
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Export CSV' }));
+
+    expect(saved).toHaveLength(2);
+    for (const csv of saved) expect(csv).toContain(`password=${REDACTED}`);
+    expect(document.body.textContent + saved.join()).not.toContain('hunter2');
   });
 });

@@ -1,5 +1,5 @@
-import { redactSettings } from '@/lib/redact';
-import { sessionFetch } from './sessionFetch';
+import { redactAnswer } from '@/lib/redact';
+import { sessionFetch, type SessionFetchInit } from './sessionFetch';
 
 /**
  * Interoperability productions, through `/api/interop-editors`: the API behind IRIS's own new
@@ -143,24 +143,26 @@ export interface ItemConnections {
 
 const enc = encodeURIComponent;
 
-export const fetchInteropInfo = () =>
-  sessionFetch<InteropInfo>(`${INTEROP_PREFIX}/info`, { missing: MISSING });
+/**
+ * Every request of this API goes through here, and its answer, an error too, loses its secrets before anything
+ * else reads it: so no table, export, message or copy of a screen can show one that another screen hides.
+ */
+const ask = <T>(path: string, init: SessionFetchInit = {}) =>
+  sessionFetch<T>(path, { missing: MISSING, ...init, clean: redactAnswer });
+
+export const fetchInteropInfo = () => ask<InteropInfo>(`${INTEROP_PREFIX}/info`);
 
 export const fetchProductions = (ns: string) =>
-  sessionFetch<{ productions: string[] }>(`${V}/${enc(ns)}/productions`, { missing: MISSING }).then(
-    (r) => r?.productions ?? [],
-  );
+  ask<{ productions: string[] }>(`${V}/${enc(ns)}/productions`).then((r) => r?.productions ?? []);
 
 export const fetchProductionStatus = (ns: string) =>
-  sessionFetch<ProductionStatus>(`${V}/${enc(ns)}/productions/status`, { missing: MISSING });
+  ask<ProductionStatus>(`${V}/${enc(ns)}/productions/status`);
 
 export const fetchProduction = (ns: string, production: string) =>
-  sessionFetch<ProductionDefinition>(`${V}/${enc(ns)}/productions/${enc(production)}`, { missing: MISSING });
+  ask<ProductionDefinition>(`${V}/${enc(ns)}/productions/${enc(production)}`);
 
 export const fetchConnections = (ns: string, production: string) =>
-  sessionFetch<ItemConnections[]>(`${V}/${enc(ns)}/productions/${enc(production)}/connections`, {
-    missing: MISSING,
-  });
+  ask<ItemConnections[]>(`${V}/${enc(ns)}/productions/${enc(production)}/connections`);
 
 /** How many event log entries IRIS returns for a host: its newest, whatever their age. */
 export const HOST_LOG_LIMIT = 50;
@@ -177,9 +179,8 @@ export interface HostLog {
  * the newest 50 and ends the list with `{"Id":"more..."}` when there are more, which is dropped here.
  */
 export const fetchHostLog = (ns: string, production: string, host: string): Promise<HostLog> =>
-  sessionFetch<{ children?: (EventLogEntry | { Id: string })[] }>(
+  ask<{ children?: (EventLogEntry | { Id: string })[] }>(
     `${V}/${enc(ns)}/productions/${enc(production)}/${enc(host)}/log`,
-    { missing: MISSING },
   ).then((r) => {
     const children = r?.children ?? [];
     const entries = children.filter((e): e is EventLogEntry => 'TimeLogged' in e);
@@ -188,9 +189,8 @@ export const fetchHostLog = (ns: string, production: string, host: string): Prom
 
 /** The messages a host sent or received lately, newest first. */
 export const fetchHostMessages = (ns: string, production: string, host: string) =>
-  sessionFetch<{ messages?: HostMessage[] }>(
+  ask<{ messages?: HostMessage[] }>(
     `${V}/${enc(ns)}/productions/${enc(production)}/${enc(host)}/messages`,
-    { missing: MISSING },
   ).then((r) => r?.messages ?? []);
 
 /** A message waiting in a host's queue. `TimeCreated` is the instance's clock here (not UTC). */
@@ -213,26 +213,19 @@ export interface QueuedMessage {
 
 /** The messages waiting for a host: IRIS answers `{}` when none do. */
 export const fetchHostQueue = (ns: string, production: string, host: string) =>
-  sessionFetch<{ children?: QueuedMessage[] }>(
+  ask<{ children?: QueuedMessage[] }>(
     `${V}/${enc(ns)}/productions/${enc(production)}/${enc(host)}/queue`,
-    { missing: MISSING },
   ).then((r) => r?.children ?? []);
 
 /** A host's jobs as IRIS reports them: `{}` when it has none. */
 export const fetchHostJobs = (ns: string, production: string, host: string) =>
-  sessionFetch<Record<string, unknown>>(`${V}/${enc(ns)}/productions/${enc(production)}/${enc(host)}/jobs`, {
-    missing: MISSING,
-  });
+  ask<Record<string, unknown>>(`${V}/${enc(ns)}/productions/${enc(production)}/${enc(host)}/jobs`);
 
-/**
- * A host's settings, by its item id (the name answers 404), without their secrets: the value of a setting
- * named after one, and what a longer text holds of them (`ExtraHeaders`, `ProducerConfig`). `count` says how many.
- */
+/** A host's settings, by its item id (the name answers 404). */
 export const fetchHostSettings = (ns: string, production: string, itemId: string) =>
-  sessionFetch<{ children?: ProductionSetting[] }>(
+  ask<{ children?: ProductionSetting[] }>(
     `${V}/${enc(ns)}/productions/${enc(production)}/${enc(itemId)}`,
-    { missing: MISSING },
-  ).then((r) => redactSettings(r?.children ?? []));
+  ).then((r) => r?.children ?? []);
 
 /**
  * Start, stop or recover a production, or start or stop one of its hosts (`hostId`, the item id). The
@@ -247,11 +240,11 @@ export const setProductionState = (
   state: 'start' | 'stop' | 'recover',
   hostId?: string,
 ) =>
-  sessionFetch<{ Success?: number }>(
+  ask<{ Success?: number }>(
     `${V}/${enc(ns)}/productions/production/state/${enc(production)}?state=${state}${
       hostId ? `&hostID=${enc(hostId)}` : ''
     }`,
-    { method: 'POST', missing: MISSING },
+    { method: 'POST' },
   );
 
 export const PRODUCTION_STATES: Record<number, string> = {
