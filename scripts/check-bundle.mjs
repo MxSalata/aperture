@@ -6,8 +6,8 @@ import { join } from 'node:path';
 
 const dir = join(process.argv[2] ?? 'dist', 'assets');
 // The entry is the app shell: the layout, the session and its API client, the routes, the
-// navigation, the Job Center's poller, and the small libraries they use (dayjs, openapi-fetch,
-// zustand). React, Mantine, TanStack and the charts have chunks of their own, which stay cached
+// navigation, the Job Center's poller, and the small libraries they use (dayjs, openapi-fetch).
+// React with zustand, Mantine, TanStack and the charts have chunks of their own, which stay cached
 // from one release to the next. Until 1.0.4 React DOM's client (200 KB) sat in the entry as well,
 // because react-dom/client is an entry point the vendor chunk did not list; the budget grew with
 // it to 334 KB. Without it the shell is 121 KB: 135 KB leaves room for small features, and fails at

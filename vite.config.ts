@@ -159,8 +159,17 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks: {
             // react-dom/client is an entry point of its own: without it here, React DOM (200 KB)
-            // lands in the app's entry chunk and is downloaded again with every release.
-            react: ['react', 'react-dom', 'react-dom/client', 'react-router'],
+            // lands in the app's entry chunk and is downloaded again with every release. zustand has
+            // three: the store, its middleware (persist) and the shallow comparison.
+            react: [
+              'react',
+              'react-dom',
+              'react-dom/client',
+              'react-router',
+              'zustand',
+              'zustand/middleware',
+              'zustand/react/shallow',
+            ],
             mantine: [
               '@mantine/core',
               '@mantine/hooks',
