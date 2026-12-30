@@ -41,6 +41,7 @@ describe('redactText: a text that holds secrets among other things', () => {
     ['https://me:2024/abc@lab.test/x', `https://me:${REDACTED}@lab.test/x`],
     ['https://me:2024?abc@lab.example.com/x', `https://me:${REDACTED}@lab.example.com/x`],
     ['https://me:2024#abc@lab.example.com/x', `https://me:${REDACTED}@lab.example.com/x`],
+    ['https://me:2024/@lab.test/x', `https://me:${REDACTED}@lab.test/x`],
     ['https://me:2024@lab.test/x', `https://me:${REDACTED}@lab.test/x`],
     [
       'jdbc:oracle:thin:me@corp.test/hunter2@lab.test:1521/x',
@@ -202,6 +203,70 @@ describe('redactText: a text that holds secrets among other things', () => {
       expect(redactText(text)).toBe(text);
   });
 
+  it('keeps an address in sight when only a named secret behind it holds the "@"', () => {
+    for (const [shown, value] of [
+      ['jdbc:postgresql://db.test:5432/app?user=me&password=*', 'ZZ1@ZZ2'],
+      ['jdbc:mysql://db.test:3306/app?user=me&password=*', 'ZZ1@ZZ2'],
+      ['jdbc:IRIS://db.test:1972/USER?user=me&password=*', 'ZZ1@ZZ2'],
+      ['http://h.test:8080/x?api_key=*', 'ZZ1@ZZ2'],
+      ['jdbc:x://db.test:5432/app;password=*;port=5', 'ZZ1@ZZ2'],
+      ['jdbc:sqlserver://db.test:1433;databaseName=app;user=me;password=*', 'ZZ1@ZZ2'],
+      [
+        "JDBC Connect failed for 'jdbc:postgresql://db.test:5432/app?user=me&password=*",
+        "ZZ1@ZZ2' / 'me' with error no route",
+      ],
+      ['https://me:*@h.test?password=*', 'ZZ1@ZZ2'],
+      ['https://me:*@h.test?password=*&x=1', 'ZZ1@ZZ2'],
+    ]) {
+      const text = redactText(shown.replaceAll('*', () => value));
+      expect(text, shown).not.toMatch(/ZZ\d/);
+      expect(text.startsWith(shown.slice(0, shown.indexOf('*'))), text).toBe(true);
+    }
+  });
+
+  it('shows no piece of a password in an address, whatever stands around it', () => {
+    const pieces = ['QQA', 'QQB', 'QQC'];
+    const marks = ['@', '/', ':', '='];
+    const passwords = marks.flatMap((a) => [
+      `QQA${a}QQB`,
+      `20${a}QQA`,
+      ...marks.flatMap((b) => [`QQA${a}QQB${b}QQC`, `20${a}QQA${b}QQB`]),
+    ]);
+    const starts = [
+      ...['http://', 'jdbc:postgresql://'].flatMap((s) => [s, `${s}me:*@`, `${s}me@corp.test:*@`]),
+      'jdbc:oracle:thin:@//',
+      'jdbc:oracle:thin:me/*@',
+      'jdbc:oracle:thin:me@corp.test/*@',
+    ];
+    const lists = [
+      '*',
+      '?password=*',
+      '?user=me&password=*',
+      '?api_key=*&x=1',
+      '?user=me@corp.test&password=*&x=1',
+      ';password=*;port=5',
+      ',password=*',
+      ';databaseName=app;user=me;password=*',
+      ' --password *',
+    ];
+    const places = ['*', 'at * now', "JDBC Connect failed for '*' / 'me' with error refused", '{"url":"*"}'];
+    let count = 0;
+    for (const password of passwords)
+      for (const start of starts)
+        for (const port of ['', ':5432'])
+          for (const path of ['', '/', '/app/a.b'])
+            for (const list of lists)
+              for (const place of places) {
+                if (list === '*' && !start.includes('*')) continue;
+                const address = `${start}h.test${port}${path}${list === '*' ? '' : list}`;
+                const text = place.replace('*', () => address.replaceAll('*', () => password));
+                const shown = redactText(text);
+                if (pieces.some((piece) => shown.includes(piece))) expect(shown, text).toBe('');
+                count += 1;
+              }
+    expect(count).toBeGreaterThan(50_000);
+  }, 60_000);
+
   it('does not read a text to its end again for each of thousands of open braces', () => {
     const started = performance.now();
     for (const part of ['password={', 'password={}}', 'password={a}}; ']) {
@@ -223,6 +288,9 @@ describe('redactText: a text that holds secrets among other things', () => {
       'password=a;',
       'x="',
       '://a:',
+      '://a:1/',
+      '://a:1/@',
+      '://a:1;password=b@c',
       '{"a":',
       'token ',
     ])

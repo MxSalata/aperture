@@ -145,34 +145,76 @@ function redactFlags(text: string): string {
   return out + text.slice(done);
 }
 
+/** A stretch of a text that is hidden. Closed: a value in quotes, behind which nothing of it can follow. */
+interface Secret {
+  start: number;
+  end: number;
+  certain: boolean;
+  closed: boolean;
+}
+
+/** The secrets of a list that stand behind a name, from left to right. */
+function namedSecrets(list: string): Secret[] {
+  const later = new Map<string, Pair>();
+  const budget = { left: 1_000_000 };
+  const secrets: Secret[] = [];
+  for (const p of readPairs(list).reverse()) {
+    if (isSecretInText(p.name)) {
+      const { end, certain, closed } = valueEnd(list, p, later, budget);
+      const empty = end <= p.start || (end === p.start + 2 && /^(""|''|\{\})/.test(list.slice(p.start, end)));
+      if (!empty) secrets.push({ start: p.start, end, certain, closed });
+    }
+    if (p.real) later.set(p.sep + p.kind, p);
+  }
+  return secrets.reverse();
+}
+
+/**
+ * The password of https://user:password@host, and of Oracle's thin driver: user/password@host. The user may be an
+ * email address. Digits that a slash, "?", "#" or ";" follows may be a port, and are left to `redactDoubtful`.
+ */
+const ADDRESS =
+  /(:\/\/[^\s/:]*:(?!\d+(?:[/?#;\s]|$))|:oracle:\w+:[^\s/:@][^\s/:]*\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi;
+
+/**
+ * The passwords of the addresses in a text. One is read up to the last "@", which may stand inside a named secret
+ * behind the address ("...@host?password=a@b"): then that secret goes too, since its name goes.
+ */
+function redactAddresses(text: string): string {
+  let named: Secret[] | undefined;
+  let out = '';
+  let done = 0;
+  for (const m of text.matchAll(ADDRESS)) {
+    const at = m.index + m[0].length;
+    if (at <= done) continue;
+    named ??= namedSecrets(text);
+    const cut = named.find((s) => s.start <= at && at < s.end);
+    // One that begins inside the secret before it has its place there already.
+    if (m.index >= done)
+      out += text.slice(done, m.index) + m[1] + (cut && !cut.certain ? REDACTED_REST : REDACTED);
+    done = cut ? cut.end : at;
+  }
+  return out + text.slice(done);
+}
+
+/**
+ * What may be a part of an address's password, once every other secret is hidden, and with it its "@": digits like a
+ * port with an "@" later in the address ("https://me:2024/x@host", or a port and a path), and what stands between
+ * the "@" behind a password and one more before the query ("https://me:a@b/c@host").
+ */
+const DOUBTFUL =
+  /(:\/\/[^\s/:]*:|:oracle:\w+:[^\s/:@][^\s/:]*\/)(?:\d+[/?#;](?:\S{0,4000}[^\s•])?(?=@)|•+@[^\s?#;,]{0,4000}[^\s?#;,•](?=@))/gi;
+
 /** The secrets of a text that is one list, one command line, one address, or prose around one of these. */
 function redactList(text: string): string {
-  // https://user:password@host, and Oracle's thin driver: user/password@host. The user may be an email address.
-  // A port is no password, unless an "@" comes later in the address: then what looks like a port may be one.
-  const addresses = text.replace(
-    /(:\/\/[^\s/:]*:(?!\d+(?:[/?#](?!\S{0,4000}@)|\s|$))|:oracle:\w+:[^\s/:@][^\s/:]*\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi,
-    (_, before: string) => before + REDACTED,
-  );
-  const source = redactFlags(addresses);
+  const source = redactFlags(redactAddresses(text));
   // What ends the text after its last value is no part of a secret.
   let last = source.length;
   while (last && /[;\s]/.test(source[last - 1])) last -= 1;
   const list = source.slice(0, last);
-  const pairs = readPairs(list);
-  const later = new Map<string, Pair>();
-  const budget = { left: 1_000_000 };
-  const hidden: { start: number; end: number; certain: boolean; closed: boolean }[] = [];
-  for (const p of pairs.reverse()) {
-    if (isSecretInText(p.name)) {
-      const { end, certain, closed } = valueEnd(list, p, later, budget);
-      const empty = end <= p.start || (end === p.start + 2 && /^(""|''|\{\})/.test(list.slice(p.start, end)));
-      if (!empty) hidden.push({ start: p.start, end, certain, closed });
-    }
-    if (p.real) later.set(p.sep + p.kind, p);
-  }
   let out = '';
-  let shown = { end: 0, certain: true, closed: true };
-  for (const h of hidden.reverse()) {
+  let shown: Secret = { start: 0, end: 0, certain: true, closed: true };
+  for (const h of namedSecrets(list)) {
     if (h.start >= shown.end) {
       out += list.slice(shown.end, h.start) + (h.certain ? REDACTED : REDACTED_REST);
       shown = h;
@@ -182,7 +224,7 @@ function redactList(text: string): string {
       shown = h;
     }
   }
-  return out + source.slice(shown.end);
+  return (out + source.slice(shown.end)).replace(DOUBTFUL, (_, before: string) => before + REDACTED);
 }
 
 /**

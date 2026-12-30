@@ -111,6 +111,35 @@ describe('numbers and license keys', () => {
     expect(redactField('AccessTokenInterval', 60)).toBe(60);
   });
 
+  it('leaves a number that counts, dates or times something in sight, also in an export', () => {
+    // `secrets` is the column of the wallet's collections: how many each one holds.
+    expect(redactCell({ Name: 'Shop' }, 'secrets', 3)).toBe(3);
+    const seen = {
+      secrets: 3,
+      TokenCount: 2,
+      client_secret_expires_at: 0,
+      PasswordExpirationDays: 90,
+      InvalidPasswordLimit: 5,
+      SecretPort: 1972,
+      access_token_interval: 60,
+      RefreshTokenInterval: 900,
+    };
+    expect(redactDeep(seen)).toEqual({ value: seen, count: 0 });
+    for (const [key, value] of Object.entries(seen)) expect(redactField(key, value), key).toBe(value);
+    const rows = [
+      { Name: 'PasswordExpirationDays', Value: 90 },
+      { Name: 'DbPassword', Value: 1234, DefaultValue: '' },
+    ];
+    expect(redactDeep(rows).value).toEqual([
+      rows[0],
+      { Name: 'DbPassword', Value: REDACTED, DefaultValue: '' },
+    ]);
+    expect(redactDeep({ access_token: 1234, PrivateKey: 5678, Tokens: [1] })).toEqual({
+      value: { access_token: REDACTED, PrivateKey: REDACTED, Tokens: [1] },
+      count: 2,
+    });
+  });
+
   it('hides the text of a license key file, whatever it stands under, and no other Key', () => {
     const text = '[License]\r\nLicenseCapacity=x\r\nAuthorizationKey=made-up\r\n';
     expect(redactDeep({ Key: text, Other: { Key: 'F1' } })).toEqual({

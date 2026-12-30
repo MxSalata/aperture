@@ -427,8 +427,8 @@ they mean, were recorded on IRIS for Health 2026.2 (`docs/verification/2026-10-1
   A setting named after a secret is hidden whole. In every other text only the secret goes: in `ExtraHeaders` (`Name:value`,
   split at commas as `EnsLib.HTTP.OutboundAdapter` splits it), in JSON such as `ProducerConfig`, with its name/value lists and
   the `password="..."` that Java's login modules keep inside a string, in connection attributes with the quotes and braces
-  ODBC allows, in command lines, and in addresses (a port is no password, unless an `@` comes later in the same address:
-  then it may be one, and is hidden). Where nothing says for certain where the secret ends, the rest of the
+  ODBC allows, in command lines, and in addresses (a port is no password, unless an `@` is left later in the
+  same address once the named secrets are hidden: then it may be one, and is hidden). Where nothing says for certain where the secret ends, the rest of the
   text is hidden with it and says so. One sentence is known as a whole, since its reason stands behind the address: why an SQL
   host cannot connect, as `EnsLib.SQL.Common` says it in English. The page says how many secrets it hides. A secret under a
   name that says nothing of it, under none, or in XML, is not found. The Logs, SQL and Audit screens, and the log entries in the
@@ -608,10 +608,11 @@ writes the whole API or a group as a Postman collection or a `.http` file (§2.7
 
 Three rules sit at the render boundary rather than in individual screens:
 
-- **Secrets never become UI content.** `lib/redact.ts` replaces strings and numbers under a secret key
+- **Secrets never become UI content.** `lib/redact.ts` replaces strings under a secret key
   (`Password`, `ClientSecret`, `PrivateKeyPassword`, `InitialAccessToken`, `KeyValueSecret`, …, and
   what developers call it in a production's settings: `AuthToken`, `AccessKey`, `Pwd`, `ProxyAuthorization`)
-  with a placeholder. `JsonViewer` applies it before the text exists (so the clipboard never holds a
+  with a placeholder, and numbers too where the name ends in the secret word (`secrets` counts them, and stays).
+  `JsonViewer` applies it before the text exists (so the clipboard never holds a
   secret, and a badge says how many values were hidden), `objectToItems` applies it to every detail
   page and the Explorer's field view, `DataTable` applies it to CSV export and `reviewChanges`
   to its old → new table. Keys are compared without `_`/`-`, so OAuth/JWT payloads

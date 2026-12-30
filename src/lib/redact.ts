@@ -9,8 +9,10 @@
  * count too (`AuthToken`, `AccessKey`, `Pwd`), as the last one of a name or before `Value`:
  * `AccessKeyId` says which key it is.
  *
- * Strings and numbers (a PIN) are hidden. Booleans such as `ChangePassword`, and what `NOT_SECRET` names,
- * such as `AccessTokenInterval` and `PrivateKeyFile`, carry no secret material.
+ * Strings are hidden, and numbers where the name ends in the secret word (a numeric `Password`) or inside a
+ * secret object (a PIN): `secrets` and `client_secret_expires_at` count and date something. Booleans such as
+ * `ChangePassword`, and what `NOT_SECRET` names, such as `AccessTokenInterval` and `PrivateKeyFile`, carry no
+ * secret material.
  */
 export const REDACTED = '••••••••';
 
@@ -40,9 +42,17 @@ export function isSecretKey(key: string): boolean {
 /** The text of an IRIS license key file, which the license operations carry as `Key`. */
 const LICENSE_TEXT = /\bAuthorizationKey=/i;
 
+/** The end of a name whose number is the secret itself: `secrets` counts them, `client_secret_expires_at` is a date. */
+const SECRET_NUMBER = /(password|passwd|passphrase|secret|token|pwd|authorization|key)(value)?$/i;
+
+/** Whether a string or a number under this key is hidden. */
+function isSecretUnder(key: string, value: string | number): boolean {
+  return value !== '' && isSecretKey(key) && (typeof value === 'string' || SECRET_NUMBER.test(key));
+}
+
 /** Redact one field: strings and numbers under a secret key become the placeholder; everything else passes. */
 export function redactField(key: string, value: unknown): unknown {
-  return ((typeof value === 'string' && value !== '') || typeof value === 'number') && isSecretKey(key)
+  return (typeof value === 'string' || typeof value === 'number') && isSecretUnder(key, value)
     ? REDACTED
     : value;
 }
@@ -66,9 +76,9 @@ export function rowName(row: unknown): string | undefined {
 export function redactDeep<T>(value: T, key?: string): { value: T; count: number } {
   let count = 0;
   const walk = (v: unknown, k: string | undefined, underSecret: boolean): unknown => {
-    const secret = underSecret || (k !== undefined && isSecretKey(k));
     if (typeof v === 'string' || typeof v === 'number') {
-      if ((secret && v !== '') || LICENSE_TEXT.test(String(v))) {
+      const secret = (underSecret && v !== '') || (k !== undefined && isSecretUnder(k, v));
+      if (secret || LICENSE_TEXT.test(String(v))) {
         count += 1;
         return REDACTED;
       }
@@ -78,10 +88,10 @@ export function redactDeep<T>(value: T, key?: string): { value: T; count: number
     if (v && typeof v === 'object' && !(v instanceof Date)) {
       const o = v as Record<string, unknown>;
       const name = rowName(o);
-      const secretValue = name !== undefined && isSecretKey(name);
+      const secret = underSecret || (k !== undefined && isSecretKey(k));
       const out: Record<string, unknown> = {};
       for (const [ck, x] of Object.entries(o))
-        out[ck] = walk(x, ck, secret || (secretValue && /^(default)?value$/i.test(ck)));
+        out[ck] = walk(x, name !== undefined && /^(default)?value$/i.test(ck) ? name : ck, secret);
       return out;
     }
     return v;
