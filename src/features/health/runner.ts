@@ -162,6 +162,7 @@ export async function runHealthCheck(ctx: RunContext): Promise<HealthReport> {
           name: r.Name || r.Directory || '',
           directory: r.Directory ?? '',
           status: r.local?.Status,
+          mirrored: r.Mirrored,
           sizeMB: r.SizeMB,
           maxSize: r.MaxSize,
         })),

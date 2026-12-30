@@ -147,7 +147,9 @@ describe('the health check runner', () => {
     await signIn('_SYSTEM');
     // IRIS 2026.2, 30 December 2026: a dismounted database, a read-only one and a library of its own. The list has
     // no `Mounted` and no `ReadOnly`; only the answer for a single database has them.
-    const row = (dir: string, Status: string) => ({
+    // Beside them a database of another server at the dismounted one's path. `Mirrored` true is by the API's
+    // specification: the licence at hand allows no mirror.
+    const row = (dir: string, Status: string, Mirrored = false) => ({
       Directory: `/usr/irissys/mgr/${dir}/`,
       MaxSize: 'Unlimited',
       Size: 11,
@@ -156,16 +158,20 @@ describe('the health check runner', () => {
       Encrypted: false,
       EncryptionKeyID: '',
       EncryptionVersion: '0',
-      Mirrored: false,
+      Mirrored,
       SFN: 9,
     });
     server.use(
       http.get('*/api/admin/v2/databases', () =>
         HttpResponse.json({
-          result: ['ENSLIB', 'N2LAB', 'N2RO', 'USER'].map((Name) => ({
-            Name,
-            Directory: `/usr/irissys/mgr/${Name.toLowerCase()}/`,
-          })),
+          result: [
+            ...['ENSLIB', 'N2LAB', 'N2MIR', 'N2RO', 'USER'].map((Name) => ({
+              Name,
+              Directory: `/usr/irissys/mgr/${Name.toLowerCase()}/`,
+              Server: '',
+            })),
+            { Name: 'FAR', Directory: '/usr/irissys/mgr/n2lab/', Server: 'ECP1' },
+          ],
         }),
       ),
       http.get('*/api/admin/v2/database-dirs', () =>
@@ -173,6 +179,7 @@ describe('the health check runner', () => {
           result: [
             row('enslib', 'Mounted/R'),
             row('n2lab', 'Dismounted'),
+            row('n2mir', 'Mounted/R', true),
             row('n2ro', 'Mounted/R'),
             row('user', 'Mounted/RW'),
           ],

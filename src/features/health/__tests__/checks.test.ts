@@ -66,6 +66,9 @@ describe('health checks', () => {
           sizeMB: 950,
           maxSize: '1000',
         },
+        // On a mirror's backup member: read-only is its place, dismounted is not.
+        { name: 'MIR', directory: '/mgr/mir/', status: 'Mounted/R', mirrored: true },
+        { name: 'GONE', directory: '/mgr/gone/', status: 'Dismounted', mirrored: true },
         { name: 'FULL', directory: '/mgr/full/', status: 'Mounted/RW', sizeMB: 98, maxSize: 100 },
         { name: 'FREE', directory: '/mgr/free/', status: 'Mounted/RW', sizeMB: 500, maxSize: 'Unlimited' },
       ],
@@ -75,9 +78,16 @@ describe('health checks', () => {
       'databases:USER:mounted',
       'databases:APP:read-only',
       'databases:APP:size',
+      'databases:GONE:mounted',
       'databases:FULL:size',
     ]);
-    expect(findings.map((f) => f.severity)).toEqual(['critical', 'warning', 'warning', 'critical']);
+    expect(findings.map((f) => f.severity)).toEqual([
+      'critical',
+      'warning',
+      'warning',
+      'critical',
+      'critical',
+    ]);
     expect(findings[0].link?.to).toBe('/databases/detail?dir=%2Fmgr%2Fuser%2F&name=USER');
   });
 

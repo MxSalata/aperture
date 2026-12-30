@@ -92,6 +92,7 @@ export function suggestDirectory(
   return `${parent}${name.toLowerCase()}${sep}`;
 }
 
+/** Configured databases with what this instance knows of their files. One on another server has none here. */
 export function joinDatabases(
   config: ConfigDatabaseList | undefined,
   local: LocalRow[] | undefined,
@@ -99,7 +100,7 @@ export function joinDatabases(
   const byDir = new Map<string, LocalRow>();
   for (const l of local ?? []) if (l.Directory) byDir.set(dirKey(l.Directory), l);
   const rows: DatabaseRow[] = (config ?? []).map((c) => {
-    const l = c.Directory ? byDir.get(dirKey(c.Directory)) : undefined;
+    const l = c.Directory && !c.Server ? byDir.get(dirKey(c.Directory)) : undefined;
     return {
       ...c,
       local: l,
@@ -112,7 +113,7 @@ export function joinDatabases(
     };
   });
   // Local databases without a Config.Databases entry (e.g. dismounted or orphaned).
-  const seen = new Set(rows.map((r) => (r.Directory ? dirKey(r.Directory) : undefined)));
+  const seen = new Set(rows.map((r) => (r.Directory && !r.Server ? dirKey(r.Directory) : undefined)));
   for (const l of local ?? []) {
     const key = l.Directory ? dirKey(l.Directory) : undefined;
     if (key && !seen.has(key))

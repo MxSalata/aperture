@@ -261,6 +261,11 @@ export interface DatabaseFacts {
   directory: string;
   /** As IRIS lists it: `Mounted/RW`, `Mounted/R` or `Dismounted`; without one, nothing is known. */
   status?: string;
+  /**
+   * In a mirror. The members that are not the primary hold such a database read-only, and the list does not say
+   * which member this is.
+   */
+  mirrored?: boolean;
   /** MB */
   sizeMB?: number;
   /** MB, or "Unlimited" / 0 for no limit. */
@@ -289,7 +294,11 @@ export function checkDatabases(dbs: DatabaseFacts[], read: number): Finding[] {
           link,
         ),
       );
-    if (/^mounted\/r$/i.test(db.status ?? '') && !READ_ONLY_BY_DESIGN.has(db.name.toUpperCase()))
+    if (
+      /^mounted\/r$/i.test(db.status ?? '') &&
+      !db.mirrored &&
+      !READ_ONLY_BY_DESIGN.has(db.name.toUpperCase())
+    )
       out.push(
         finding(
           'databases',
