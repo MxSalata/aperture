@@ -210,7 +210,7 @@ describe('redactText: a text that holds secrets among other things', () => {
       ['jdbc:IRIS://db.test:1972/USER?user=me&password=*', 'ZZ1@ZZ2'],
       ['http://h.test:8080/x?api_key=*', 'ZZ1@ZZ2'],
       ['jdbc:x://db.test:5432/app;password=*;port=5', 'ZZ1@ZZ2'],
-      ['jdbc:sqlserver://db.test:1433;databaseName=app;user=me;password=*', 'ZZ1@ZZ2'],
+      ['jdbc:sqlserver://db.test:1433;databaseName=app;user=me;password=*', 'ZZ1'],
       [
         "JDBC Connect failed for 'jdbc:postgresql://db.test:5432/app?user=me&password=*",
         "ZZ1@ZZ2' / 'me' with error no route",
@@ -222,6 +222,17 @@ describe('redactText: a text that holds secrets among other things', () => {
       expect(text, shown).not.toMatch(/ZZ\d/);
       expect(text.startsWith(shown.slice(0, shown.indexOf('*'))), text).toBe(true);
     }
+  });
+
+  it('hides digits and a semicolon with an "@" behind them, also when a named secret holds it', () => {
+    // SQL Server's port, or the first half of a password that holds a pair itself: nothing tells them apart.
+    for (const [text, shown] of [
+      ['jdbc:sqlserver://db.test:1433;user=me;password=ZZ1(at)ZZ2;x=1', 'jdbc:sqlserver://db.test:*;x=1'],
+      ['http://me:1234;password=x(at)h.test/x', 'http://me:*'],
+      ['http://me:ZZ1;password=x(at)h.test/x', 'http://me:*'],
+      ['http://me:1234;x(at)h.test/x', 'http://me:*@h.test/x'],
+    ])
+      expect(redactText(text.replace('(at)', '@'))).toBe(shown.replace('*', REDACTED));
   });
 
   it('shows no piece of a password in an address, whatever stands around it', () => {

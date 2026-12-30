@@ -171,10 +171,10 @@ function namedSecrets(list: string): Secret[] {
 
 /**
  * The password of https://user:password@host, and of Oracle's thin driver: user/password@host. The user may be an
- * email address. Digits that a slash, "?", "#" or ";" follows may be a port, and are left to `redactDoubtful`.
+ * email address. Digits that a slash, "?" or "#" follows may be a port, and are left to `DOUBTFUL`.
  */
 const ADDRESS =
-  /(:\/\/[^\s/:]*:(?!\d+(?:[/?#;\s]|$))|:oracle:\w+:[^\s/:@][^\s/:]*\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi;
+  /(:\/\/[^\s/:]*:(?!\d+(?:[/?#\s]|$))|:oracle:\w+:[^\s/:@][^\s/:]*\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi;
 
 /**
  * The passwords of the addresses in a text. One is read up to the last "@", which may stand inside a named secret
@@ -203,7 +203,7 @@ function redactAddresses(text: string): string {
  * the "@" behind a password and one more before the query ("https://me:a@b/c@host").
  */
 const DOUBTFUL =
-  /(:\/\/[^\s/:]*:|:oracle:\w+:[^\s/:@][^\s/:]*\/)(?:\d+[/?#;](?:\S{0,4000}[^\s•])?(?=@)|•+@[^\s?#;,]{0,4000}[^\s?#;,•](?=@))/gi;
+  /(:\/\/[^\s/:]*:|:oracle:\w+:[^\s/:@][^\s/:]*\/)(?:\d+[/?#](?:\S{0,4000}[^\s•])?(?=@)|•+@[^\s?#;,]{0,4000}[^\s?#;,•](?=@))/gi;
 
 /** The secrets of a text that is one list, one command line, one address, or prose around one of these. */
 function redactList(text: string): string {

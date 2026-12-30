@@ -99,7 +99,12 @@ export function redactDeep<T>(value: T, key?: string): { value: T; count: number
   return { value: walk(value, key, false) as T, count };
 }
 
-/** One cell of a table: `value`, read from `row` under `key`, hidden by its key or by the row's name. */
+/**
+ * One cell of a table: `value`, read from `row` under `key`, hidden by its key or by the row's name. A number
+ * stays as the page shows it: a column's name is anybody's (`AccountKey`, `SecretCount` in an SQL answer), and
+ * most numbers under one count, date or identify something.
+ */
 export function redactCell(row: unknown, key: string, value: unknown): unknown {
+  if (typeof value === 'number') return value;
   return redactDeep<Record<string, unknown>>({ Name: rowName(row), [key]: value }).value[key];
 }

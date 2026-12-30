@@ -111,9 +111,15 @@ describe('numbers and license keys', () => {
     expect(redactField('AccessTokenInterval', 60)).toBe(60);
   });
 
-  it('leaves a number that counts, dates or times something in sight, also in an export', () => {
-    // `secrets` is the column of the wallet's collections: how many each one holds.
-    expect(redactCell({ Name: 'Shop' }, 'secrets', 3)).toBe(3);
+  it('leaves a number in a cell of a table as the page shows it, and nothing inside an object', () => {
+    // `secrets` counts those of a wallet's collection; the others are columns of an SQL answer.
+    for (const column of ['secrets', 'AccountKey', 'ACCOUNT_KEY', 'SecretCount', 'PasswordAgeDays'])
+      expect(redactCell({ Name: 'Shop' }, column, 42), column).toBe(42);
+    expect(redactCell({}, 'AccountKey', 'abc')).toBe(REDACTED);
+    expect(redactCell({}, 'Secret', { pin: 4829, port: 1972 })).toEqual({ pin: REDACTED, port: REDACTED });
+  });
+
+  it('leaves a number that counts, dates or times something in sight', () => {
     const seen = {
       secrets: 3,
       TokenCount: 2,

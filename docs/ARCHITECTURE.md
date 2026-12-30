@@ -612,6 +612,7 @@ Three rules sit at the render boundary rather than in individual screens:
   (`Password`, `ClientSecret`, `PrivateKeyPassword`, `InitialAccessToken`, `KeyValueSecret`, …, and
   what developers call it in a production's settings: `AuthToken`, `AccessKey`, `Pwd`, `ProxyAuthorization`)
   with a placeholder, and numbers too where the name ends in the secret word (`secrets` counts them, and stays).
+  A number in a cell of a table stays: an SQL answer's columns have any name.
   `JsonViewer` applies it before the text exists (so the clipboard never holds a
   secret, and a badge says how many values were hidden), `objectToItems` applies it to every detail
   page and the Explorer's field view, `DataTable` applies it to CSV export and `reviewChanges`
