@@ -99,5 +99,10 @@ advice, not a warning: a monitor that really is stopped reads the same. `MountAt
 `USER` and `ENSLIB`, which come with `false`, by itself.
 
 `GET /v2/database-dirs` tells whether a database is mounted only in `Status` (`Mounted/RW`, `Mounted/R`, `Dismounted`);
-`Mounted` is in the answer for a single one (`GET /v2/database-dir`). The Health check read `Mounted` in the list, so before
-1.7.6 it never reported a dismounted or a read-only database.
+`Mounted` is in the result of `POST /v2/database-dir/info`, for a single one, and not in `GET /v2/database-dir`. The Health
+check read `Mounted` in the list, so before 1.7.6 it never reported a dismounted or a read-only database.
+
+On IRIS 2026.3, `POST /productions/production/state/{production}?state=stop&hostID=5` of `/api/interop-editors` (`start` too)
+answers 200 with the lines `Ens.Director` writes about its work in front of the JSON, so the answer as a whole is no JSON
+(30 December 2026): `\r\n05:37:37.188:Ens.Director: Production 'Aperture.Lab.Production' updated.{"Success":1}`. On 2026.2
+it is the JSON alone. Aperture drops these lines and nothing else.

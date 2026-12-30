@@ -424,8 +424,10 @@ they mean, were recorded on IRIS for Health 2026.2 (`docs/verification/2026-10-1
   split at commas as `EnsLib.HTTP.OutboundAdapter` splits it), in JSON such as `ProducerConfig`, with its name/value lists and
   the `password="..."` that Java's login modules keep inside a string, in connection attributes with the quotes and braces
   ODBC allows, in command lines, and in addresses. Where nothing says for certain where the secret ends, the rest of the
-  text is hidden with it and says so. The page says how many secrets it hides. A secret under a name that says nothing of it,
-  or under none, is not found. The Logs, SQL and Audit screens show what IRIS holds as it is.
+  text is hidden with it and says so. One sentence is known as a whole, since its reason stands behind the address: why an SQL
+  host cannot connect, as `EnsLib.SQL.Common` says it in English. The page says how many secrets it hides. A secret under a
+  name that says nothing of it, under none, or in XML, is not found. The Logs, SQL and Audit screens, and the log entries in the
+  Health check, show what IRIS holds as it is.
 - **Clocks.** Event log times and a queue's `TimeCreated` are the instance's wall clock; message `Date`s are UTC
   without a designator, so `utcInstant` adds one and `Timestamp` shows them on the instance's clock.
 - **Start and stop** (`POST {ns}/productions/production/state/{production}?state=start|stop`, `&hostID=` for one

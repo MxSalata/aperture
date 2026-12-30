@@ -4,7 +4,7 @@
 
 **Productions**
 
-- **Secrets no longer show in what IRIS says about a production.** A password, token or key stood in clear when it was part of
+- **Passwords, tokens and keys are hidden in what IRIS says about a production.** A password, token or key stood in clear when it was part of
   a longer setting, such as `ExtraHeaders`, `ProducerConfig`, `ConsumerConfig`, `ConnectionAttributes`, a command line or an
   address like `https://user:password@host`, because the setting's name does not say that it holds one. IRIS also repeats such an
   address in its error texts, so a host's event log and the last error in the list of hosts showed it as well, and so did the CSV
@@ -12,13 +12,18 @@
   it: settings, event logs, comments and error messages.
 - Only the secret is hidden; the rest of the text stays, and the page says how many it hid. Where nothing says for certain where a
   secret ends, Aperture hides the rest of that text with it and says so there. A secret under a name Aperture does not know as
-  one, or under none, is still shown, and the _Logs_, _SQL_ and _Audit_ screens show what IRIS holds as it is.
+  one, under none, or in XML, is still shown. The _Logs_, _SQL_ and _Audit_ screens and the Health check's log entries show what
+  IRIS holds as it is.
 - CSV files of settings, event logs or hosts exported with an older version may hold a secret in clear.
+- **On IRIS 2026.3, stopping or starting a host** worked, but the page said that it did not reach IRIS. It says what became of
+  the host now.
 
 **Health check**
 
-- **It reports a database that is dismounted, or read-only without being one of IRIS's libraries.** It looked for this in two
-  fields that IRIS's list of databases does not have, so on a real IRIS it never found one; only the demo's did.
+- **It reports a database that is dismounted, or read-only without being one of IRIS's libraries or in a mirror.** It looked for
+  this in two fields that IRIS's list of databases does not have, so on a real IRIS it never found one; only the demo's did.
+- A database on another server no longer gets the size and the limits of a local one with the same path, here and in the list of
+  databases.
 - It no longer warns that `USER` and `ENSLIB` are not mounted at startup: IRIS mounts them by itself, and the setting counts on
   cluster systems only.
 - That the system monitor is not running is advice now, not a warning, since IRIS 2026.2 and 2026.3 report this also while it
