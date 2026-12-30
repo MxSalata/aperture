@@ -88,3 +88,94 @@ export function redactDeep<T>(value: T, key?: string): { value: T; count: number
 export function redactCell(row: unknown, key: string, value: unknown): unknown {
   return redactDeep<Record<string, unknown>>({ Name: rowName(row), [key]: value }).value[key];
 }
+
+/**
+ * Names that hold a secret inside a longer text and say nothing about a property of their own: a
+ * request's cookies, the keys of Azure (`sig`, `x-functions-key`), Kafka's `ssl.keystore.key` (the
+ * private key itself) and JNDI's `java.naming.security.credentials` (the password).
+ */
+const SECRET_IN_TEXT = /^((set)?cookie|sig|xfunctionskey|sslkeystorekey|javanamingsecuritycredentials)$/i;
+
+function isSecretInText(name: string): boolean {
+  const k = name.replace(/[._-]/g, '');
+  return SECRET_IN_TEXT.test(k) || isSecretKey(k);
+}
+
+/** The length of the value at the start of `rest`, up to where the next pair of the same kind begins. */
+function valueLength(rest: string, separator: string): number {
+  const quoted = /^"(?:[^"\\]|\\.)*"|^'(?:[^'\\]|\\.)*'/.exec(rest);
+  if (quoted) return quoted[0].length;
+  // IRIS reads ExtraHeaders the same way: a piece after a comma without a colon belongs to the value before it.
+  const next = separator === ':' ? /[,;\r\n]\s*[A-Za-z][\w.-]*\s*:/ : /[,;&\s]\s*[A-Za-z][\w.-]*\s*=/;
+  const end = rest.search(next);
+  return (end < 0 ? rest.replace(/[;\s]+$/, '') : rest.slice(0, end)).length;
+}
+
+/**
+ * A text that is a list of settings of its own, with only its secrets hidden: a production host's
+ * `ExtraHeaders` (`Accept:text/plain,Authorization:Basic ...`), `ProducerConfig` (JSON, with Java's
+ * `password="..."` inside a string of it), `ConnectionAttributes` (`user=x;password=y`), or an address with
+ * `user:password@` or `?api_key=` in it. JSON in which something is hidden comes back in one line.
+ */
+export function redactText(text: string): { text: string; count: number } {
+  let count = 0;
+  const hide = () => {
+    count += 1;
+    return REDACTED;
+  };
+  if (/^\s*[{[]/.test(text)) {
+    const walk = (v: unknown, secret: boolean): unknown => {
+      if (typeof v === 'string' && !secret) {
+        const inner = redactText(v);
+        count += inner.count;
+        return inner.text;
+      }
+      if ((typeof v === 'string' && v !== '') || typeof v === 'number') return secret ? hide() : v;
+      if (Array.isArray(v)) return v.map((x) => walk(x, secret));
+      if (v && typeof v === 'object')
+        return Object.fromEntries(
+          Object.entries(v).map(([k, x]) => [k, walk(x, secret || isSecretInText(k))]),
+        );
+      return v;
+    };
+    try {
+      const hidden = JSON.stringify(walk(JSON.parse(text), false));
+      return { text: count ? hidden : text, count };
+    } catch {
+      count = 0; // not JSON after all: read as pairs below
+    }
+  }
+  const source = text.replace(/(:\/\/[^\s/:@]*:)[^\s/]+(?=@)/g, (_, before: string) => before + hide());
+  const pair = /(^|[^\w.-])([A-Za-z][\w.-]*)["']?\s*([:=])\s*/g;
+  let out = '';
+  let done = 0;
+  for (let m = pair.exec(source); m; m = pair.exec(source)) {
+    const start = pair.lastIndex;
+    const length = isSecretInText(m[2]) ? valueLength(source.slice(start), m[3]) : 0;
+    if (length) {
+      out += source.slice(done, start) + hide();
+      done = start + length;
+    }
+    // Without a secret, on from the separator: the value may be a pair itself (`config=password=x`).
+    pair.lastIndex = length ? done : m.index + m[1].length + m[2].length;
+  }
+  return { text: out + source.slice(done), count };
+}
+
+/** A production host's settings without their secrets: by the setting's name, and inside a longer text. */
+export function redactSettings<T extends { Name: string }>(settings: T[]): { settings: T[]; count: number } {
+  const byName = redactDeep(settings);
+  let count = byName.count;
+  const inText = (v: unknown) => {
+    if (typeof v !== 'string') return v;
+    const { text, count: n } = redactText(v);
+    count += n;
+    return text;
+  };
+  const rows = byName.value.map((s) => {
+    const row: Record<string, unknown> = { ...s };
+    for (const k of ['Value', 'DefaultValue']) if (k in row) row[k] = inText(row[k]);
+    return row as unknown as T;
+  });
+  return { settings: rows, count };
+}

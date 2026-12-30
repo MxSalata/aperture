@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isSecretKey, redactCell, redactDeep, redactField, REDACTED } from '../redact';
+import {
+  isSecretKey,
+  redactCell,
+  redactDeep,
+  redactField,
+  REDACTED,
+  redactSettings,
+  redactText,
+} from '../redact';
 
 describe('isSecretKey', () => {
   it('matches the secret vocabulary of the SysAdmin API', () => {
@@ -194,5 +202,100 @@ describe('name/value rows', () => {
     expect(redactCell({ n: 1 }, 'ClientSecret', 's')).toBe(REDACTED);
     expect(redactCell({ Name: 'x' }, 'Value', 'plain')).toBe('plain');
     expect(redactCell(null, 'Value', 5)).toBe(5);
+  });
+});
+
+describe('redactText: a setting that is a longer text', () => {
+  const hidden = (text: string) => redactText(text).text;
+
+  it('hides the secret headers of ExtraHeaders, split as IRIS splits them', () => {
+    // EnsLib.HTTP.OutboundAdapter: commas between headers, and a piece without a colon belongs to the one before.
+    expect(
+      redactText(
+        'Content-Type:text/plain, Authorization:Basic cHJvYmU6aHVudGVyMg==,X-Api-Key:hunter2,Accept:text/plain,text/html',
+      ),
+    ).toEqual({
+      text: `Content-Type:text/plain, Authorization:${REDACTED},X-Api-Key:${REDACTED},Accept:text/plain,text/html`,
+      count: 2,
+    });
+    expect(hidden('Authorization: Digest a="b", c="d",Accept: x')).toBe(
+      `Authorization: ${REDACTED},Accept: x`,
+    );
+    expect(hidden('X-Functions-Key:hunter2,Cookie:sid=1; theme=dark')).toBe(
+      `X-Functions-Key:${REDACTED},Cookie:${REDACTED}`,
+    );
+  });
+
+  it('hides the secrets of a JSON configuration, also those inside its strings', () => {
+    const { text, count } = redactText(
+      '{"security.protocol":"SASL_SSL","sasl.jaas.config":"org.apache.kafka.common.security.plain.PlainLoginModule required username=\\"probe\\" password=\\"hun\\\\\\"ter;4\\";","ssl.keystore.password":"hunter5","ssl.keystore.key":"hunter6","ssl.truststore.location":"/keys/t.jks","acks":"all","pin":{"password":1234}}',
+    );
+    expect(count).toBe(4);
+    expect(JSON.parse(text)).toEqual({
+      'security.protocol': 'SASL_SSL',
+      'sasl.jaas.config': `org.apache.kafka.common.security.plain.PlainLoginModule required username="probe" password=${REDACTED};`,
+      'ssl.keystore.password': REDACTED,
+      'ssl.keystore.key': REDACTED,
+      'ssl.truststore.location': '/keys/t.jks',
+      acks: 'all',
+      pin: { password: REDACTED },
+    });
+    expect(
+      hidden('{"java.naming.security.principal":"cn=x","java.naming.security.credentials":"hunter2"}'),
+    ).toBe(`{"java.naming.security.principal":"cn=x","java.naming.security.credentials":"${REDACTED}"}`);
+  });
+
+  it('hides them too when the JSON is broken', () => {
+    expect(hidden('{"client.id":"a","ssl.key.password":"hunter2",}')).toBe(
+      `{"client.id":"a","ssl.key.password":${REDACTED},}`,
+    );
+    expect(hidden('{"c":"X required password=\\"hunter2\\";",}')).not.toContain('hunter2');
+  });
+
+  it('hides them in connection attributes and in addresses', () => {
+    expect(hidden('user=probe;password=hunter7;loginTimeout=5')).toBe(
+      `user=probe;password=${REDACTED};loginTimeout=5`,
+    );
+    expect(hidden('jdbc:postgresql://db.test:5432/lab?user=probe&password=hunter6')).toBe(
+      `jdbc:postgresql://db.test:5432/lab?user=probe&password=${REDACTED}`,
+    );
+    expect(hidden('/v1/items?api_key=hunter3&page=2')).toBe(`/v1/items?api_key=${REDACTED}&page=2`);
+    expect(hidden('https://probe:hun@ter@lab.test/x')).toBe(`https://probe:${REDACTED}@lab.test/x`);
+    expect(hidden('options=password=hunter2')).toBe(`options=password=${REDACTED}`);
+  });
+
+  it('leaves every other text as it is', () => {
+    for (const text of [
+      '',
+      'lab.test',
+      'Password:',
+      'login:,Password: ',
+      '{"acks": "all",  "retries": 3}',
+      '["a", "b"]',
+      '{not json',
+      'access_type=offline,prompt=consent',
+      'E=F,(R,X)=W,?R=RF',
+      'http://lab.test:8080/a@b',
+      'selector?context={Ens.ContextSearch/DSNs}',
+      'ssl.key.location=/keys/a.pem,token_type=Bearer',
+      'EDIFACTService:ENS',
+    ])
+      expect(redactText(text)).toEqual({ text, count: 0 });
+  });
+
+  it('reads the settings of a host: hidden whole by name, or in part', () => {
+    const settings = [
+      { Name: 'ApiKey', Value: 'hunter2', DefaultValue: 'hunter1' },
+      { Name: 'ExtraHeaders', Value: 'Accept:x,Authorization:hunter2', DefaultValue: '' },
+      { Name: 'PoolSize', Value: 1 },
+    ];
+    expect(redactSettings(settings)).toEqual({
+      settings: [
+        { Name: 'ApiKey', Value: REDACTED, DefaultValue: REDACTED },
+        { Name: 'ExtraHeaders', Value: `Accept:x,Authorization:${REDACTED}`, DefaultValue: '' },
+        { Name: 'PoolSize', Value: 1 },
+      ],
+      count: 3,
+    });
   });
 });

@@ -416,6 +416,11 @@ they mean, were recorded on IRIS for Health 2026.2 (`docs/verification/2026-10-1
   whatever production the URL names, and the screen says so. A refresh reads the logs again once they are 30 s
   old, and an account without `readEventLog` (or `readMessages`, `readQueue`) is not sent those reads.
 - **Host routes take the item id** for settings (a name answers 404); log, messages and queue take the name.
+- **Secrets in settings.** IRIS returns every setting in clear. `redactSettings` (`lib/redact.ts`) hides the value of one
+  named after a secret, and inside a longer text only the secret: `ExtraHeaders` (`Name:value`, split at commas as
+  `EnsLib.HTTP.OutboundAdapter` splits it), `ProducerConfig` and the other JSON settings with the `password="..."` that Java's
+  login modules keep inside a string, connection attributes, and a password or key in an address. The Settings tab says how
+  many it hid.
 - **Clocks.** Event log times and a queue's `TimeCreated` are the instance's wall clock; message `Date`s are UTC
   without a designator, so `utcInstant` adds one and `Timestamp` shows them on the instance's clock.
 - **Start and stop** (`POST {ns}/productions/production/state/{production}?state=start|stop`, `&hostID=` for one

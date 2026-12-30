@@ -41,6 +41,7 @@ import { RefreshControl } from '@/components/RefreshControl';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Timestamp } from '@/components/Timestamp';
 import { parseIrisDate } from '@/lib/format';
+import { REDACTED } from '@/lib/redact';
 import { HostCounts } from './ProductionsPage';
 import { HostStateButton, ProductionRecoverButton, ProductionStateButton } from './actions';
 import { useInteropPrivileges } from './useInteropPrivileges';
@@ -389,18 +390,25 @@ function HostDrawer({
               <HostConnections item={item} all={connections} />
             </Tabs.Panel>
             <Tabs.Panel value="settings" pt="sm">
-              <DataTable
-                data={settings.data}
-                columns={settingColumns}
-                loading={settings.isPending}
-                error={settings.error}
-                getRowId={(r) => r.Name}
-                searchable
-                searchPlaceholder="Filter settings…"
-                exportName={`settings-${host}`}
-                emptyMessage="IRIS reports no settings for this host."
-                dense
-              />
+              <Stack gap="xs">
+                {settings.data?.count ? (
+                  <Text size="xs" c="dimmed">
+                    {`${REDACTED} stands for a password, token or key that Aperture hides (${settings.data.count} here), also inside a longer text.`}
+                  </Text>
+                ) : null}
+                <DataTable
+                  data={settings.data?.settings}
+                  columns={settingColumns}
+                  loading={settings.isPending}
+                  error={settings.error}
+                  getRowId={(r) => r.Name}
+                  searchable
+                  searchPlaceholder="Filter settings…"
+                  exportName={`settings-${host}`}
+                  emptyMessage="IRIS reports no settings for this host."
+                  dense
+                />
+              </Stack>
             </Tabs.Panel>
           </Tabs>
           <Text size="xs" c="dimmed">

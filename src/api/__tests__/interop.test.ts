@@ -205,7 +205,7 @@ describe('the demo instance', () => {
     expect(await fetchHostQueue('INTEROP', 'HL7.Production', 'HL7.Out.PAS.TCP')).toEqual([]);
     const messages = await fetchHostMessages('INTEROP', 'HL7.Production', failing.name);
     expect(messages[0].Date).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/);
-    const settings = await fetchHostSettings('INTEROP', 'HL7.Production', failing.itemId);
+    const { settings } = await fetchHostSettings('INTEROP', 'HL7.Production', failing.itemId);
     expect(settings.find((s) => s.Name === 'Comment')?.Value).toBe('Results to the EPR');
     const connections = await fetchConnections('INTEROP', 'HL7.Production');
     const router = d.Items.find((i) => i.name === 'HL7.Router.ORU')!;

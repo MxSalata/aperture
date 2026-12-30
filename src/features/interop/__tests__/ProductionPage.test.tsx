@@ -9,6 +9,7 @@ import ProductionPage from '../ProductionPage';
 import { resetClients } from '@/api/client';
 import { resetDb } from '@/mocks/db';
 import { resetInteropMock, setInteropPrivileges, troubleInteropMock } from '@/mocks/handlers/interop';
+import { REDACTED } from '@/lib/redact';
 import { server } from '@/mocks/node';
 import { useSession } from '@/stores/session';
 
@@ -187,5 +188,25 @@ describe('the production screen', () => {
     expect(await screen.findByText('lab.test')).toBeInTheDocument();
     expect(screen.getByText('ApiKey')).toBeInTheDocument();
     expect(screen.queryByText(/hunter/)).toBeNull();
+    expect(screen.getByText(/stands for a password, token or key/)).toHaveTextContent('(2 here)');
+  });
+
+  it('hides only the secret of a setting that is a longer text, and says so', async () => {
+    server.use(
+      http.get('*/api/interop-editors/v7/:ns/productions/:production/:item', ({ params }) =>
+        params.item === 'connections'
+          ? undefined // the mock's own answer
+          : HttpResponse.json({
+              children: [
+                { Name: 'ExtraHeaders', Value: 'Accept:text/plain,X-Api-Key:hunter2', DefaultValue: '' },
+              ],
+            }),
+      ),
+    );
+    await open('_SYSTEM');
+    fireEvent.click(await screen.findByRole('button', { name: /^HL7\.Router\.ADT\b/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
+    expect(await screen.findByText(`Accept:text/plain,X-Api-Key:${REDACTED}`)).toBeInTheDocument();
+    expect(screen.getByText(/also inside a longer text/)).toHaveTextContent('(1 here)');
   });
 });
