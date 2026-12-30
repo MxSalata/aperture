@@ -57,6 +57,14 @@ describe('csv export', () => {
   it('leaves what cannot start a formula as it is', () => {
     expect(csvCell('a=b; c - d')).toBe('"a=b; c - d"');
     expect(csvCell('5;-5; -2.5')).toBe('"5;-5; -2.5"');
+    // In quotes the text is one cell, and a line break ends no formula: "-5" goes on with "*2".
+    expect(csvCell('-5\n*2')).toBe('"\'-5\n*2"');
+    expect(csvCell('-5\r\n&A1')).toBe('"\'-5\r\n&A1"');
+    expect(csvCell(' -5\n&A1')).toBe('" \'-5\n&A1"');
+    expect(csvCell('\n-5\n&A1')).toBe('"\n\'-5\n&A1"');
+    expect(csvCell('-5;*2')).toBe('"\'-5;*2"');
+    expect(csvCell('-5\n')).toBe('"-5\n"');
+    expect(csvCell('x\n-5\n')).toBe('"x\n-5\n"');
     expect(csvCell('jdoe@example.test')).toBe('jdoe@example.test');
   });
   it('writes a BOM, a header row and CRLF line ends', () => {

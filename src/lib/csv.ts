@@ -25,9 +25,12 @@ const GOES_ON = /^(?!\d+(\.\d+)?$)([^\s\p{L}"'_]|e[\d+-])/iu;
 const BOM = String.fromCharCode(0xfeff);
 
 function withoutFormulas(text: string): string {
-  const safe = text.replace(FORMULA, (all, start: string, skipped: string, cell: string) =>
-    NEGATIVE_NUMBER.test(cell.trimEnd()) ? all : `${start}${skipped}'${cell}`,
-  );
+  const safe = text.replace(FORMULA, (all, start: string, skipped: string, cell: string, at: number) => {
+    // In quotes the text is one cell, and a formula goes on after a line break ("-5", then "*2"): what comes
+    // first in it is a number only when nothing follows.
+    const whole = text.slice(0, at).trim() ? cell : text.slice(at).replace(/^[\s;"]+/, '');
+    return NEGATIVE_NUMBER.test(whole.trimEnd()) ? all : `${start}${skipped}'${cell}`;
+  });
   return /^[\t\r]/.test(safe) ? `'${safe}` : safe;
 }
 
