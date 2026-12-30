@@ -45,6 +45,8 @@ describe('redactText: a text that holds secrets among other things', () => {
     ],
     ['tool --password hunter2 --token "hunter 3" -v', `tool --password ${REDACTED} --token ${REDACTED} -v`],
     ['tool --password -v', 'tool --password -v'],
+    [`tool -x it's --password hunter2 -v`, `tool -x it's --password ${REDACTED} -v`],
+    ['token="x password=hunter2" and more', `token=${REDACTED} and more`],
     ['tool --password = hunter2', `tool --password = ${REDACTED}`],
     // Names of more than one word, and those that only a longer text has.
     ['Account Key=hunter2;x=y', `Account Key=${REDACTED};x=y`],
@@ -63,6 +65,9 @@ describe('redactText: a text that holds secrets among other things', () => {
       "Terminating Job 907 / 'Sql' with Status = ERROR <Ens>ErrGeneral: The JGService setting must be configured in order for this Adapter to work with a JDBC DSN : jdbc:postgresql://db.test:5432/lab?user=probe&password=hunter2, %QuitTask=",
       `Terminating Job 907 / 'Sql' with Status = ERROR <Ens>ErrGeneral: The JGService setting must be configured in order for this Adapter to work with a JDBC DSN : jdbc:postgresql://db.test:5432/lab?user=probe&password=${rest}`,
     ],
+    ['tool --password "hunter2 -v', `tool --password ${rest}`],
+    ['tool --password hunter2"hunter3 -v', `tool --password ${rest}`],
+    ['a=1;token=x,password=hunter2 hunter3;b=2', `a=1;token=${rest}`],
     // Two kinds of list in one text, a quote or a brace that does not close, a text after the quote.
     ['password=hunter2,x=hunter3;db=lab', `password=${rest}`],
     ['password="hunter2;x=hunter3', `password=${rest}`],

@@ -86,9 +86,9 @@ const PEM = /-----BEGIN [\w ]+-----[^-]*-----END [\w ]+-----/y;
  * reads ExtraHeaders the same way: it splits at commas, and a piece without a colon belongs to the header
  * before it. In every other case the rest of the text is taken for the secret.
  */
-function valueEnd(text: string, pair: Pair, later: Map<string, Pair>): { end: number; certain: boolean } {
+function valueEnd(text: string, pair: Pair, later: Map<string, Pair>) {
   const { start, sep, kind } = pair;
-  const rest = { end: text.length, certain: false };
+  const rest = { end: text.length, certain: false, closed: false };
   const wrapped = text.startsWith('-----BEGIN', start)
     ? PEM
     : /["'{[]/.test(text[start] ?? '')
@@ -98,7 +98,7 @@ function valueEnd(text: string, pair: Pair, later: Map<string, Pair>): { end: nu
     if (sep === ':' && /[{[]/.test(text[start])) return rest;
     wrapped.lastIndex = start;
     const end = wrapped.test(text) ? wrapped.lastIndex : 0;
-    return end && /^[,;&\s)\]}]?$/.test(text[end] ?? '') ? { end, certain: true } : rest;
+    return end && /^[,;&\s)\]}]?$/.test(text[end] ?? '') ? { end, certain: true, closed: true } : rest;
   }
   const kinds = [...later.keys()].filter((k) => k[0] === sep && k.length > 1).map((k) => k.slice(1));
   const own =
@@ -117,50 +117,67 @@ function valueEnd(text: string, pair: Pair, later: Map<string, Pair>): { end: nu
     .map((k) => later.get(sep + k))
     .filter((p) => p !== undefined)
     .sort((a, b) => a.from - b.from)[0];
-  if (nearest) return { end: nearest.from, certain: true };
+  if (nearest) return { end: nearest.from, certain: true, closed: false };
   const value = text.slice(start).replace(/^(Basic|Bearer|Digest|Negotiate)\s+/i, '');
   return { ...rest, certain: !later.size && !/[,;&\s]/.test(value) };
 }
 
+/** A word of a command line, with quotes around it or around a part of it. */
+const WORD = /(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s"'])+(?=\s|$)/y;
+
+/** `--password x`: the word after a name that holds a secret, unless that is the next name. */
+function redactFlags(text: string): string {
+  const flag = /(?:^|\s)--?([A-Za-z][\w.-]*)[^\S\r\n]+(?![=:]|--?[A-Za-z])/g;
+  let out = '';
+  let done = 0;
+  for (let m = flag.exec(text); m; m = flag.exec(text)) {
+    const start = flag.lastIndex;
+    if (start >= text.length || !isSecretInText(m[1])) continue;
+    WORD.lastIndex = start;
+    const whole = WORD.test(text);
+    out += text.slice(done, start) + (whole ? REDACTED : REDACTED_REST);
+    done = whole ? WORD.lastIndex : text.length;
+    flag.lastIndex = done;
+  }
+  return out + text.slice(done);
+}
+
 /** The secrets of a text that is no JSON, or a string inside one. */
 function redactPairs(text: string): string {
-  const source = text
-    // https://user:password@host, and Oracle's thin driver: user/password@host. A port is no password.
-    .replace(
-      /(:\/\/[^\s/:@]*:(?!\d+(?:[/?#\s]|$))|:oracle:\w+:[^\s/:@]+\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi,
-      (_, before: string) => before + REDACTED,
-    )
-    // --password x
-    .replace(
-      /((?:^|\s)--?([A-Za-z][\w.-]*)[^\S\r\n]+)(?![=:]|--?[A-Za-z])(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s"'])+/g,
-      (all: string, before: string, name: string) => (isSecretInText(name) ? before + REDACTED : all),
-    );
+  // https://user:password@host, and Oracle's thin driver: user/password@host. A port is no password.
+  const addresses = text.replace(
+    /(:\/\/[^\s/:@]*:(?!\d+(?:[/?#\s]|$))|:oracle:\w+:[^\s/:@]+\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi,
+    (_, before: string) => before + REDACTED,
+  );
+  const source = redactFlags(addresses);
   // What ends the text after its last value is no part of a secret.
   let last = source.length;
   while (last && /[;\s]/.test(source[last - 1])) last -= 1;
   const list = source.slice(0, last);
   const pairs = readPairs(list);
   const later = new Map<string, Pair>();
-  const hidden: { start: number; end: number; by: string }[] = [];
+  const hidden: { start: number; end: number; certain: boolean; closed: boolean }[] = [];
   for (const p of pairs.reverse()) {
     if (isSecretInText(p.name)) {
-      const { end, certain } = valueEnd(list, p, later);
+      const { end, certain, closed } = valueEnd(list, p, later);
       const empty = end <= p.start || (end === p.start + 2 && /^(""|''|\{\})/.test(list.slice(p.start, end)));
-      if (!empty) hidden.push({ start: p.start, end, by: certain ? REDACTED : REDACTED_REST });
+      if (!empty) hidden.push({ start: p.start, end, certain, closed });
     }
     if (p.real) later.set(p.sep + p.kind, p);
   }
   let out = '';
-  let done = 0;
+  let shown = { end: 0, certain: true, closed: true };
   for (const h of hidden.reverse()) {
-    // Read as a part of another secret already; where the two readings differ, the longer one holds.
-    if (h.start < done) done = /["'{]/.test(list[h.start]) ? done : Math.max(done, h.end);
-    else {
-      out += list.slice(done, h.start) + h.by;
-      done = h.end;
+    if (h.start >= shown.end) {
+      out += list.slice(shown.end, h.start) + (h.certain ? REDACTED : REDACTED_REST);
+      shown = h;
+    } else if (!shown.closed && h.end > shown.end) {
+      // Read as a part of the secret before it, and as one that goes on after that: the longer reading holds.
+      if (shown.certain && !h.certain) out += REDACTED_REST.slice(REDACTED.length);
+      shown = h;
     }
   }
-  return out + source.slice(done);
+  return out + source.slice(shown.end);
 }
 
 /** A value of a JSON text, with its place in it. */
