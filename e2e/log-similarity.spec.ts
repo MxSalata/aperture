@@ -71,6 +71,11 @@ for (const { colorScheme, contrast, palette } of MODES) {
       await expect(page.getByRole('dialog').getByText(/Counting the entries/)).toHaveCount(0, {
         timeout: 20_000,
       });
+      // Audited once it has settled: mid-transition, axe blends the drawer with its overlay.
+      await expect
+        .poll(() => page.locator('.mantine-Drawer-overlay').evaluate((el) => getComputedStyle(el).opacity))
+        .toBe('1');
+      await page.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition)));
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
