@@ -142,8 +142,8 @@ function redactFlags(text: string): string {
   return out + text.slice(done);
 }
 
-/** The secrets of a text that is no JSON, or a string inside one. */
-function redactPairs(text: string): string {
+/** The secrets of a text that is one list, one command line, one address, or prose around one of these. */
+function redactList(text: string): string {
   // https://user:password@host, and Oracle's thin driver: user/password@host. A port is no password.
   const addresses = text.replace(
     /(:\/\/[^\s/:@]*:(?!\d+(?:[/?#\s]|$))|:oracle:\w+:[^\s/:@]+\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi,
@@ -178,6 +178,29 @@ function redactPairs(text: string): string {
     }
   }
   return out + source.slice(shown.end);
+}
+
+/**
+ * Why an SQL host cannot connect, as `EnsLib.SQL.Common` says it: `ODBC Connect failed for '<DSN>' / '<credentials>'
+ * with error <reason>`, or `Exception occured while making ODBC connection '<DSN>' / '<credentials>' : <reason>`. A
+ * DSN that is the name of a connection has its address behind it: `'<name>' (<address>) / '<credentials>'`.
+ */
+const NOT_CONNECTED = /Connect failed for '|Exception occured while making \w* ?connection '/;
+const REASON = /[')] \/ '[^']*'(?: with error | : )/g;
+
+/**
+ * The secrets of a text that is no JSON, or a string inside one. In the two sentences above the address is a text
+ * of its own, so the reason behind it stays. It ends at the last place that looks like its end, since a password
+ * may hold such a place itself; and only where no secret stands before the sentence, which could else be part of it.
+ */
+function redactPairs(text: string): string {
+  const from = NOT_CONNECTED.exec(text)?.index;
+  if (from === undefined) return redactList(text);
+  const end = [...text.slice(from).matchAll(REASON)].at(-1);
+  const before = `${text.slice(0, from)}x`;
+  if (!end || redactList(before) !== before) return redactList(text);
+  const at = from + end.index;
+  return redactList(text.slice(0, at)) + end[0] + redactList(text.slice(at + end[0].length));
 }
 
 /** A value of a JSON text, with its place in it. */

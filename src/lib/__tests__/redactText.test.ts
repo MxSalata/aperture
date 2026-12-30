@@ -114,6 +114,50 @@ describe('redactText: a text that holds secrets among other things', () => {
     expect(redactText(text)).toBe(expected);
   });
 
+  // As IRIS 2026.2 and 2026.3 wrote it, 30 December 2026; the named form and the exception by their source.
+  const reason =
+    'ERROR #6022: Gateway failed: DSN SQLConnect, with timeout of 15 failed:   SQLState: (00000) NativeError: [0] Message: [iODBC][Driver Manager]X: cannot open shared object file: No such file or directory\r\n.';
+  const failed = (address: string, why = reason) =>
+    `ERROR <Ens>ErrOutConnectFailed: ODBC Connect failed for ${address} with error ${why}`;
+  const dsn = (password: string) => `Driver=X;Server=db.test;Uid=u;Pwd=${password}`;
+
+  it.each([
+    [failed(`'${dsn('hunter2')}' / ''`), failed(`'${dsn(REDACTED)}' / ''`)],
+    [failed(`'Lab' (${dsn('hunter2')}) / 'LabLogin'`), failed(`'Lab' (${dsn(REDACTED)}) / 'LabLogin'`)],
+    [
+      failed(`'jdbc:postgresql://db.test:5432/lab?user=u&password=hunter2' / 'LabLogin'`),
+      failed(`'jdbc:postgresql://db.test:5432/lab?user=u&password=${REDACTED}' / 'LabLogin'`),
+    ],
+    [
+      `Exception occured while making JDBC connection '${dsn('hunter2')}' / '' : ${reason}`,
+      `Exception occured while making JDBC connection '${dsn(REDACTED)}' / '' : ${reason}`,
+    ],
+    // The reason is read for secrets too.
+    [
+      failed(`'${dsn('hunter2')}' / ''`, 'no driver for Pwd=hunter2'),
+      failed(`'${dsn(REDACTED)}' / ''`, `no driver for Pwd=${REDACTED}`),
+    ],
+    // A password that looks like the end of the address, as IRIS repeats it: the last such place counts.
+    [failed(`'${dsn("hunter2' / '' with error hunter3")}' / ''`), failed(`'${dsn(rest)}' / ''`)],
+    [failed(`'${dsn("hunter2' / '' : hunter3")}' / ''`), failed(`'${dsn(rest)}' / ''`)],
+    [
+      failed(`'Lab' (${dsn("hunter2) / 'x' with error hunter3")}) / 'LabLogin'`),
+      failed(`'Lab' (${dsn(rest)}) / 'LabLogin'`),
+    ],
+    // No sentence of IRIS's, or one that is itself a part of the password.
+    [dsn("hunter2' / '' with error hunter3"), dsn(rest)],
+    [dsn("Connect failed for 'hunter2' / '' with error hunter3"), dsn(rest)],
+    [`${dsn('hunter2')} ${failed("'x' / ''", 'hunter3')}`, dsn(rest)],
+    // IRIS's third sentence ends with the address.
+    [
+      `ODBC Connect timeout period (5) expired for '${dsn("hunter2' / '' with error hunter3")}' / ''`,
+      `ODBC Connect timeout period (5) expired for '${dsn(rest)}`,
+    ],
+  ])('keeps the reason why an SQL host cannot connect, and hides the password: %s', (text, expected) => {
+    expect(redactText(text)).toBe(expected);
+    expect(redactText(text)).not.toContain('hunter');
+  });
+
   it('hides them too when the JSON is broken', () => {
     expect(redactText('{"client.id":"a","ssl.key.password":"hunter2",}')).toBe(
       `{"client.id":"a","ssl.key.password":${REDACTED},}`,
@@ -162,6 +206,8 @@ describe('redactText: a text that holds secrets among other things', () => {
       'token ',
     ])
       redactText(`password=x ${part.repeat(64_000 / part.length)}`);
+    for (const part of ["Connect failed for '", "' / '", "' / '' with error ", "' / 'password=x' : "])
+      redactText(`Connect failed for 'password=x ${part.repeat(64_000 / part.length)}`);
     expect(performance.now() - started).toBeLessThan(3_000);
   });
 });
