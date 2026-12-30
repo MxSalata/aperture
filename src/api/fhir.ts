@@ -1,6 +1,7 @@
 import { useSession } from '@/stores/session';
 import { currentSignIn, type SignIn } from '@/stores/signIn';
 import { ApiError, SignedOutError } from '@/lib/errors';
+import { instanceUrl } from '@/lib/leadsOut';
 import { sessionFetch } from './sessionFetch';
 
 /**
@@ -178,7 +179,7 @@ export const notReachable = (url: string) =>
  */
 export async function fetchCapability(url: string): Promise<Capability> {
   const signIn = currentSignIn();
-  const base = `${useSession.getState().baseUrl.replace(/\/+$/, '')}${url.replace(/\/+$/, '')}`;
+  const base = instanceUrl(useSession.getState().baseUrl, url.replace(/\/+$/, ''));
   const full = `${base}/metadata`;
   let res: Response;
   try {

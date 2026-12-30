@@ -5,6 +5,7 @@ import { useActivity } from '@/stores/activity';
 import { useReadOnly } from '@/stores/readOnly';
 import { currentSignIn } from '@/stores/signIn';
 import { ApiError, NotSentError, normalizeErrors, unescapeHtml } from '@/lib/errors';
+import { instanceUrl } from '@/lib/leadsOut';
 import { classifyStatement } from '@/lib/sqlStatement';
 import { mgmntCredentials } from './mgmnt';
 import { READ_ONLY_REFUSAL } from './readOnly';
@@ -80,7 +81,7 @@ async function atelierFetch<T>(
 ): Promise<{ json: T; res: Response }> {
   const signIn = currentSignIn();
   signIn.check();
-  const url = `${useSession.getState().baseUrl.replace(/\/+$/, '')}${ATELIER_PREFIX}${path}`;
+  const url = instanceUrl(useSession.getState().baseUrl, `${ATELIER_PREFIX}${path}`);
   const credentials = mgmntCredentials();
   // Credentials Atelier refused are not sent again: each try counts toward the invalid-login limit.
   if (credentials && credentials === useAtelierAuth.getState().refused)
@@ -197,7 +198,8 @@ export async function runSql(
   } catch (e) {
     signIn.check();
     status = e instanceof ApiError ? e.status : 0;
-    if (!kind.read) record(path, qs, status, false, e instanceof Error ? e.message : '', started);
+    if (!kind.read && !(e instanceof NotSentError))
+      record(path, qs, status, false, e instanceof Error ? e.message : '', started);
     throw e;
   }
   const errors = answer?.status?.errors ?? [];

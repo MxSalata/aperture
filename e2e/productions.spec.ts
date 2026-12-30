@@ -28,3 +28,16 @@ test('a production, its failing host, and stopping and starting a host', async (
   await page.getByRole('dialog', { name: 'Start host' }).getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText('HL7.Out.PAS.TCP: IRIS now reports OK.')).toBeVisible();
 });
+
+test('a link with a name that leads out of the API sends nothing, and says so', async ({ page }) => {
+  await page.goto('/#/login');
+  await page.getByRole('button', { name: /Try the demo/ }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  for (const link of ['..%252F..%252F..%252Firis-b/x', 'INTEROP/..%252F..%252Firis-b']) {
+    await page.goto(`/#/interop/productions/${link}`);
+    await expect(page.getByText(/Nothing was sent: a name in this address/).first()).toBeVisible();
+  }
+  expect(asked.filter((url) => /iris-b/.test(url.split('#')[0]))).toEqual([]);
+});

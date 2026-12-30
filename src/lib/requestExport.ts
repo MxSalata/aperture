@@ -15,6 +15,8 @@
  * description instead of typed field by field, importable into Postman), done for the portal.
  */
 
+import { leadsOut } from './leadsOut';
+
 export interface RequestParam {
   name: string;
   /** What to send; empty when the description gives no example and nothing was typed. */
@@ -122,20 +124,6 @@ function omitted(r: GeneratedRequest): string[] {
 
 function queryString(params: RequestParam[], encode: (s: string) => string): string {
   return params.length ? `?${params.map((p) => `${encode(p.name)}=${encode(p.value)}`).join('&')}` : '';
-}
-
-/**
- * Whether a segment is "." or "..", or has one beside a slash or a backslash, in any encoding: a client
- * takes the segment before it away with it, and so does a proxy that decodes a path before it looks where
- * that leads (nginx does: "..%2Firis-a"). Some servers leave out what follows a semicolon first.
- */
-function leadsOut(segment: string): boolean {
-  let text = segment;
-  for (let before = ''; text !== before;) {
-    before = text;
-    text = text.replace(/%(25|2e|2f|5c)/gi, (code) => decodeURIComponent(code));
-  }
-  return text.split(/[/\\]/).some((part) => /^\.{1,2}(;|$)/.test(part));
 }
 
 /**

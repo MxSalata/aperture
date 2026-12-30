@@ -2,6 +2,7 @@ import { useSession } from '@/stores/session';
 import { useMgmntAuth } from '@/stores/mgmntAuth';
 import { currentSignIn } from '@/stores/signIn';
 import { ApiError } from '@/lib/errors';
+import { instanceUrl } from '@/lib/leadsOut';
 import { mgmntCredentials } from './mgmnt';
 import { canUse } from './privileges';
 import { logsRefusal } from '@/stores/logsRefusal';
@@ -76,7 +77,7 @@ export async function logsRequest<T>(path: string, method: 'GET' | 'POST' = 'GET
   const signIn = currentSignIn();
   signIn.check();
   const { baseUrl, info } = useSession.getState();
-  const url = `${baseUrl.replace(/\/+$/, '')}${LOGS_PREFIX}${path}`;
+  const url = instanceUrl(baseUrl, `${LOGS_PREFIX}${path}`);
   if (!canUse(info, ['%Admin_Operate:U']))
     throw new ApiError({ status: 403, url, summary: LOG_READER_FORBIDDEN });
   const credentials = mgmntCredentials();

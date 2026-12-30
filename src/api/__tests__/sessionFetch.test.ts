@@ -135,10 +135,30 @@ describe('sessionFetch', () => {
     await expect(change()).rejects.toThrow('Item Lab.Slow is not running.');
   });
 
+  it('reads a megabyte in a moment, whatever stands in it', async () => {
+    await signIn();
+    const started = performance.now();
+    for (const body of [
+      `${line('155', '{"'.repeat(500_000))}\n`,
+      line('155', 'x').repeat(20_000),
+      '\r\n'.repeat(500_000),
+    ]) {
+      answering(body);
+      await expect(change()).rejects.toThrow(/did not answer in JSON/);
+    }
+    answering(`${line('155', updating)}{"Text":"${'x'.repeat(1_000_000)}"}`);
+    await expect(change()).resolves.toMatchObject({ Text: expect.any(String) as string });
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
   it.each([
     ['a page of its own', '<!doctype html><html><body>Sign in</body></html>'],
     ['a page that ends in the same JSON', '<!doctype html><p>05:37:37.155:Ens.Director: x</p>{"Success":1}'],
     ['other lines before the JSON', '\r\n05:37:37.155 proxy: retried\r\n{"Success":1}'],
+    [
+      'a line of its own between them',
+      `${line('155', updating)}\r\nproxy: retried${line('158', updated)}{"Success":1}`,
+    ],
     ['the lines without an answer', line('155', updating) + line('158', updated)],
   ])('still says that a write did not reach IRIS when a proxy answers: %s', async (_, body) => {
     await signIn();

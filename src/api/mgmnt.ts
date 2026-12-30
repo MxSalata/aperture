@@ -2,6 +2,7 @@ import { useSession } from '@/stores/session';
 import { useMgmntAuth } from '@/stores/mgmntAuth';
 import { currentSignIn } from '@/stores/signIn';
 import { ApiError } from '@/lib/errors';
+import { instanceUrl } from '@/lib/leadsOut';
 import { exampleFromSchema, type JsonSchema, type OpenApiDoc } from '@/lib/openapi';
 import { redactDeep } from '@/lib/redact';
 import { pathParamsOf, type GeneratedRequest } from '@/lib/requestExport';
@@ -74,7 +75,7 @@ export function mgmntCredentials(): string | null {
 async function mgmntFetch<T>(path: string): Promise<T> {
   const signIn = currentSignIn();
   signIn.check();
-  const url = `${useSession.getState().baseUrl.replace(/\/+$/, '')}${PREFIX}${path}`;
+  const url = instanceUrl(useSession.getState().baseUrl, `${PREFIX}${path}`);
   const credentials = mgmntCredentials();
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (credentials) headers.Authorization = `Basic ${credentials}`;
@@ -222,7 +223,8 @@ export function routesOf(spec: Swagger2): RestDescription {
 
 /** The description at `swaggerSpec` (a path under /api/mgmnt, as the lists give it). */
 export async function fetchRoutes(swaggerSpec: string): Promise<RestDescription> {
-  // Only ever follow a link into /api/mgmnt itself: the lists come from the server.
+  // Only ever follow a link into /api/mgmnt itself: the lists come from the server. `mgmntFetch` refuses one
+  // that leads out of it again.
   if (!swaggerSpec.startsWith(`${PREFIX}/`)) throw new Error(`Not an /api/mgmnt description: ${swaggerSpec}`);
   return routesOf(await mgmntFetch<Swagger2>(swaggerSpec.slice(PREFIX.length)));
 }

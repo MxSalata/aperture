@@ -159,6 +159,10 @@ describe('requests for other tools', () => {
       ['/api/x%252F%252e%252E%25252f../y', '/iris-b/api/y'],
       ['\\..\\..\\iris-a\\x', '/iris-b/'],
       ['/api/..;v=1/iris-a/x', '/iris-b/api/iris-a/x'],
+      // The path ends at a question mark or a hash, encoded semicolons are read as such.
+      ['/api/..?x=1', '/iris-b/api'],
+      ['/api/..#x', '/iris-b/api'],
+      ['/api/..%3Bv=1/iris-a', '/iris-b/api/iris-a'],
       ['/doc/a%2Fb..c%2F...%5C%2e%2e%2e.txt', '/iris-b/doc/a%2Fb..c%2F...%5C%2e%2e%2e.txt'],
       ['/v1.2/...', '/iris-b/v1.2/...'],
     ]) {

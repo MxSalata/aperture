@@ -4,6 +4,7 @@ import { useActivity } from '@/stores/activity';
 import { useReadOnly } from '@/stores/readOnly';
 import { currentSignIn } from '@/stores/signIn';
 import { ApiError, NotSentError, RefusedError, normalizeErrors, textFromBody } from '@/lib/errors';
+import { instanceUrl } from '@/lib/leadsOut';
 import { noteReachability } from './client';
 import { READ_ONLY_REFUSAL } from './readOnly';
 import { authorizationFor, renewedAuthorization } from './sessionAuth';
@@ -46,7 +47,16 @@ export interface SessionFetchInit {
  * What `Ens.Director` writes about its work. IRIS 2026.3 sends these lines in front of the JSON when a host is
  * stopped or started (30 December 2026): `\r\n05:37:37.183:Ens.Director: Production 'X' updated.{"Success":1}`.
  */
-const DIRECTOR_LINES = /^(?:\r?\n\d\d:\d\d:\d\d\.\d{3}:Ens\.Director: [^\r\n]*?)+(?=\{"[^\r\n]*$)/;
+const DIRECTOR_LINE = /^\d\d:\d\d:\d\d\.\d{3}:Ens\.Director: [^\r]*$/;
+
+/** The JSON behind these lines and nothing else, or the text as it is. Each step reads the text once, however long. */
+function withoutDirectorLines(text: string): string {
+  if (!/^\r?\n\d\d:\d\d:\d\d\.\d{3}:Ens\.Director: /.test(text)) return text;
+  const lines = text.split(/\r?\n/).slice(1);
+  const last = lines[lines.length - 1];
+  const json = last.indexOf('{"');
+  return json >= 0 && lines.every((line) => DIRECTOR_LINE.test(line)) ? last.slice(json) : text;
+}
 
 function headersFor(auth: string | null, hasBody: boolean): Record<string, string> {
   const h: Record<string, string> = { Accept: 'application/json' };
@@ -62,7 +72,7 @@ export async function sessionFetch<T>(path: string, init: SessionFetchInit = {})
   const startedAt = Date.now();
   const signIn = currentSignIn();
   signIn.check();
-  const url = `${useSession.getState().baseUrl.replace(/\/+$/, '')}${path}`;
+  const url = instanceUrl(useSession.getState().baseUrl, path);
   const body = init.body === undefined ? undefined : JSON.stringify(init.body);
   const send = (auth: string | null) =>
     signIn.fetch(
@@ -103,7 +113,7 @@ export async function sessionFetch<T>(path: string, init: SessionFetchInit = {})
     });
   }
 
-  const raw = (await signIn.wait(res.text())).replace(DIRECTOR_LINES, '');
+  const raw = withoutDirectorLines(await signIn.wait(res.text()));
   signIn.check();
   const clean = init.clean ?? ((answer) => answer);
   let text = raw;

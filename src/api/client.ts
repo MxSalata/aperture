@@ -7,6 +7,7 @@ import { useHealth } from '@/stores/health';
 import { useReadOnly } from '@/stores/readOnly';
 import { currentSignIn, type SignIn } from '@/stores/signIn';
 import { ApiError, NotSentError, normalizeErrors, SignedOutError } from '@/lib/errors';
+import { LEADS_OUT, leadsOut } from '@/lib/leadsOut';
 import { API_PREFIX } from './base';
 import { allowedWhenReadOnly, READ_ONLY_REFUSAL } from './readOnly';
 import { authorizationFor, renewedAuthorization } from './sessionAuth';
@@ -145,9 +146,12 @@ async function finalize(
 }
 
 const middleware: Middleware = {
-  async onRequest({ request, id }) {
+  async onRequest({ request, id, schemaPath, params }) {
     const signIn = currentSignIn();
     signIn.check();
+    // Not `request.url`: the browser has already taken a ".." out of that, and the segment before it.
+    if ([schemaPath, ...Object.values(params.path ?? {})].some((part) => leadsOut(String(part))))
+      throw new NotSentError(LEADS_OUT, relativePath(request).path);
     // A read-only tab sends nothing that changes the instance (sign-in and sign-out do not come here).
     if (useReadOnly.getState().readOnly) {
       const { path } = relativePath(request);
