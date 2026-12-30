@@ -41,7 +41,7 @@ import { RefreshControl } from '@/components/RefreshControl';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Timestamp } from '@/components/Timestamp';
 import { parseIrisDate } from '@/lib/format';
-import { hiddenNote } from '@/lib/redact';
+import { hiddenNote } from '@/lib/redactText';
 import { HostCounts } from './ProductionsPage';
 import { HostStateButton, ProductionRecoverButton, ProductionStateButton } from './actions';
 import { useInteropPrivileges } from './useInteropPrivileges';

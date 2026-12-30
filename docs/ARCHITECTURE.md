@@ -418,7 +418,7 @@ they mean, were recorded on IRIS for Health 2026.2 (`docs/verification/2026-10-1
 - **Host routes take the item id** for settings (a name answers 404); log, messages and queue take the name.
 - **Secrets.** IRIS returns every setting in clear, and repeats an address with its password in event log entries and
   error messages. All requests of this API go through one function (`ask` in `api/interop.ts`), which passes each answer,
-  an error too, through `redactAnswer` (`lib/redact.ts`) before anything reads, records or shows it. So the Settings tab, the
+  an error too, through `redactAnswer` (`lib/redactText.ts`) before anything reads, records or shows it. So the Settings tab, the
   event log, the hosts table, comments, messages about failed requests, the Activity screen and every CSV file hide the same.
   A setting named after a secret is hidden whole. In every other text only the secret goes: in `ExtraHeaders` (`Name:value`,
   split at commas as `EnsLib.HTTP.OutboundAdapter` splits it), in JSON such as `ProducerConfig`, with its name/value lists and

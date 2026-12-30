@@ -1,4 +1,4 @@
-import { redactAnswer } from '@/lib/redact';
+import { redactAnswer } from '@/lib/redactText';
 import { sessionFetch, type SessionFetchInit } from './sessionFetch';
 
 /**

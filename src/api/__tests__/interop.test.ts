@@ -406,15 +406,13 @@ describe('a secret in what IRIS says about a production', () => {
     resetDb();
     resetClients();
     useActivity.getState().clear();
-    await useSession
-      .getState()
-      .login({
-        connectionId: 't',
-        baseUrl: 'http://iris.test',
-        username: '_SYSTEM',
-        password: 'SYS',
-        auth: 'jwt',
-      });
+    await useSession.getState().login({
+      connectionId: 't',
+      baseUrl: 'http://iris.test',
+      username: '_SYSTEM',
+      password: 'SYS',
+      auth: 'jwt',
+    });
   });
 
   it.each(calls)('is hidden in the answer: %s', async (_, call) => {
