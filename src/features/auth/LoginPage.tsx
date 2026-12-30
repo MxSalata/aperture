@@ -166,7 +166,7 @@ export default function LoginPage() {
   );
   const demoAccounts = (
     <Text size="xs" c="dimmed" ta="center">
-      Demo accounts: <code>_SYSTEM</code>, <code>operator</code>, <code>auditor</code> - password{' '}
+      Accounts of the demo: <code>_SYSTEM</code>, <code>operator</code>, <code>auditor</code> - password{' '}
       <code>{DEMO_PASSWORD}</code>
     </Text>
   );
@@ -219,6 +219,14 @@ export default function LoginPage() {
                   title="Sign-in failed"
                 >
                   {error}
+                  {/* IRIS answers a password that must be changed first like a wrong one. */}
+                  {/^Invalid username or password/.test(error) ? (
+                    <Text size="xs" mt={4}>
+                      Is this IRIS new, or was the password given by an administrator? Then it may have to be
+                      changed first: sign in once to IRIS&rsquo;s own Management Portal
+                      (/csp/sys/UtilHome.csp), which asks for a new one.
+                    </Text>
+                  ) : null}
                 </Alert>
               ) : null}
 
@@ -279,7 +287,7 @@ export default function LoginPage() {
               <TextInput
                 label="Escalation role"
                 placeholder="optional, e.g. %All"
-                description="Sent as `role` to POST /login (IRIS 2026.2+) to escalate privileges for this session"
+                description="A role this account may take on for this session only (IRIS 2026.2 or later)"
                 {...form.getInputProps('role')}
               />
               <Stack gap={4}>

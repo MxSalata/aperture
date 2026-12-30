@@ -33,4 +33,7 @@ zpm "load /home/irisowner/aperture -v":1
 If '##class(%Dictionary.CompiledClass).%ExistsId("Aperture.Installer") Write "Aperture was not installed",! Do $system.Process.Terminate($job,1)
 // Embedded Python readiness report (module.xml also runs it; repeated here for the build log)
 Do ##class(Aperture.Installer).Doctor()
+// IRIS keeps the name of the machine it last ran on, here the build's, and a container's first start would report a
+// serious alert, "System appears to have failed over from node ...". Without the name it takes the container's.
+Kill ^|"%SYS"|SYS("NODE")
 halt

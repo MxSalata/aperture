@@ -93,6 +93,8 @@ export function SimilarEntries({ entry, file }: Props) {
     queryKey: ['aperture-logs', 'index'],
     queryFn: fetchLogIndex,
     retry: false,
+    // Read after the search, which may just have built the index: what was read before it is out of date.
+    staleTime: 0,
     enabled: similar.isSuccess,
   });
   const refresh = useMutation({

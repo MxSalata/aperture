@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SimilarCount } from '../SimilarEntries';
-import { refreshLogIndex } from '@/api/logSimilarity';
+import { SimilarCount, SimilarEntries } from '../SimilarEntries';
+import { fetchLogIndex, refreshLogIndex } from '@/api/logSimilarity';
 import { fetchLogSources, lineOffsets, readLogWindow } from '@/api/logs';
 import { resetClients } from '@/api/client';
 import { parseLogLines } from '@/lib/messagesLog';
@@ -27,22 +27,43 @@ async function recurringEntry() {
   const file = (await fetchLogSources()).find((s) => s.kind === 'messages' && s.current)!;
   const window = await readLogWindow(file.id, 0, 65_536);
   const entry = parseLogLines(window.lines, lineOffsets(window)).find((e) => /expanded by/.test(e.message))!;
-  return { file: file.id, offset: entry.offset! };
+  return { file: file.id, offset: entry.offset!, entry };
 }
 
-describe('SimilarCount (how often an opened entry was logged)', () => {
-  beforeEach(async () => {
-    resetDb();
-    resetClients();
-    useMgmntAuth.getState().clear();
-    await useSession.getState().login({
-      connectionId: 't',
-      baseUrl: 'http://iris.test',
-      username: '_SYSTEM',
-      password: 'SYS',
-      auth: 'basic',
-    });
+async function signInAgain() {
+  resetDb();
+  resetClients();
+  useMgmntAuth.getState().clear();
+  await useSession.getState().login({
+    connectionId: 't',
+    baseUrl: 'http://iris.test',
+    username: '_SYSTEM',
+    password: 'SYS',
+    auth: 'basic',
   });
+}
+
+describe('SimilarEntries (the panel that builds the index)', () => {
+  beforeEach(signInAgain);
+
+  it('says what is indexed after it built the index, not before', async () => {
+    const { file, offset, entry } = await recurringEntry();
+    // The app keeps answers for 10 s, and opening the entry has just read the empty index.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
+    await client.fetchQuery({ queryKey: ['aperture-logs', 'index'], queryFn: fetchLogIndex });
+    render(
+      <QueryClientProvider client={client}>
+        <MantineProvider env="test">
+          <SimilarEntries entry={{ ...entry, offset }} file={file} />
+        </MantineProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/^[1-9][\d,]* entries indexed from \d+ files?$/)).toBeInTheDocument();
+  });
+});
+
+describe('SimilarCount (how often an opened entry was logged)', () => {
+  beforeEach(signInAgain);
 
   it('says the index is not built yet, and leaves the building to the button', async () => {
     const { file, offset } = await recurringEntry();
