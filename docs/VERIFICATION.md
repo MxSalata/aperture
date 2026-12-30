@@ -180,7 +180,7 @@ On throwaway containers of 2026.2, in
 
 ## Secrets in productions, databases that are not mounted, and a first start, 30 December 2026
 
-On throwaway containers of 2026.2, and of 2026.3 for what the last mends touch, in
+On throwaway containers of 2026.2, and of 2026.3 for what some of the mends touch, in
 [`2026-12-30-iris-community-2026.2/`](verification/2026-12-30-iris-community-2026.2/). What it showed:
 
 - **IRIS returns every setting of a production in clear,** also those whose name does not say that they hold a secret: HTTP

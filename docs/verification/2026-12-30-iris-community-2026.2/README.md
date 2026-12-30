@@ -18,23 +18,36 @@ Run for release 1.7.6 on throwaway containers of the image built from it, on
 | Update from 1.7.5 by IPM inside its container | a role and 447 indexed log entries are kept |
 | Removal as the README describes it | the page, the classes and the wording index are gone |
 
-The checks of the pages, the forms and the API ran on the last state of the release. Those of nginx, the container, the
+The checks of the pages, the forms and the API ran before the last mends, those after a security audit; the section
+"After the security audit" below says what was repeated on them. Those of nginx, the container, the
 contract, the update and the removal ran before its last changes, which touch only the pages. The forms and the other
 browser checks ran with the development server in front of IRIS, the rest by script. A production with real hosts was not tried
 this time.
+
+## After the security audit
+
+The last mends touch the pages only. On a new container of 2026.2 built with them:
+
+| What | Result |
+| --- | --- |
+| `scripts/live-check.mjs --mutate` | 31 of 31 |
+| `e2e/live/sign-out.spec.ts`, `sql.spec.ts`, `similar.spec.ts`, and `walk.spec.ts` as an administrator | passed |
+
+Not repeated: the forms, the contract, the productions, IRIS 2026.3 and IRIS for Health. That a link cannot lead a request out
+of its API is shown on the demo and in unit tests, not with a second instance behind nginx.
 
 ## IRIS 2026.3 and IRIS for Health 2026.2
 
 | | IRIS 2026.3 (`iris-community:latest-cd`, 30 December) | IRIS for Health 2026.2 |
 | --- | --- | --- |
-| State of the release | the last state of the pages | before their last three mends |
+| State of the release | before the mends after the security audit | before the three mends that came before those |
 | `scripts/live-check.mjs --mutate` | 28 of 28; one more skipped itself, finding no task to suspend | 31 of 31 |
 | `productions.spec.ts` with `scripts/live/lab.mjs` | 2 of 2 | 2 of 2 on the second run: in the first the production had only just started |
 | `similar`, `sql`, `walk` as an administrator | passed | passed |
 | A dismounted and a read-only database | both reported | both reported |
 
 On 2026.3 a host that is stopped or started answers with lines of `Ens.Director` before the JSON (`docs/SPEC_FINDINGS.md`).
-Until the last mends the page said there that the request did not reach IRIS, although the host had stopped.
+Until this was mended the page said there that the request did not reach IRIS, although the host had stopped.
 
 ## Secrets in what IRIS says about a production
 
@@ -72,7 +85,7 @@ source and in every file, 25 looks in all. None was there; the same walk on the 
   rows; a search of the settings for the password finds nothing;
 - the Activity screen and the browser's storage.
 
-After the last mends the walk was repeated on 2026.2, where one CSV file less had rows (24 looks), and the page of the three SQL
+After the mends that came before the security audit the walk was repeated on 2026.2, where one CSV file less had rows (24 looks), and the page of the three SQL
 hosts was looked at on 2026.2 and 2026.3 (11 looks each). None showed a password.
 
 Unit tests plant a password in the answer and in the error of each of the 11 requests of this API, and check that the API has
