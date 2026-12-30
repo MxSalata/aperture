@@ -465,7 +465,7 @@ export default function ProductionPage() {
       id: 'status',
       accessorFn: (r) => hostStatus(r),
       header: 'Status',
-      sortingFn: (a, b) => statusRank(hostStatus(a.original)) - statusRank(hostStatus(b.original)),
+      sortFn: (a, b) => statusRank(hostStatus(a.original)) - statusRank(hostStatus(b.original)),
       cell: (c) => <StatusBadge status={String(c.getValue())} />,
     },
     {

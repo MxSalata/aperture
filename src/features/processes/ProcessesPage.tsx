@@ -62,7 +62,7 @@ const columns: ColumnDef<Row, unknown>[] = [
     accessorKey: 'ElapsedTime',
     header: 'Elapsed',
     // "hh:mm:ss", hours unpadded past 99: sort by the duration, not the text.
-    sortingFn: (a, b) => elapsedSeconds(a.original.ElapsedTime) - elapsedSeconds(b.original.ElapsedTime),
+    sortFn: (a, b) => elapsedSeconds(a.original.ElapsedTime) - elapsedSeconds(b.original.ElapsedTime),
   },
   { accessorKey: 'OSUserName', header: 'OS user' },
 ];

@@ -29,18 +29,28 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import {
+  columnFilteringFeature,
+  columnSizingFeature,
+  columnVisibilityFeature,
+  createFilteredRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type ColumnDef,
+  globalFilteringFeature,
+  rowPaginationFeature,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_datetime,
+  sortFn_text,
+  tableFeatures,
+  useTable,
+  type ColumnDef as TableColumnDef,
+  type ColumnVisibilityState,
   type PaginationState,
   type Row,
+  type RowData,
   type SortingState,
   type Updater,
-  type VisibilityState,
 } from '@tanstack/react-table';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -49,7 +59,22 @@ import { toCsv } from '@/lib/csv';
 import { redactCell } from '@/lib/redact';
 import { downloadText } from '@/lib/download';
 
-export type { ColumnDef };
+/** What the table does; react-table bundles only what is named here. */
+const features = tableFeatures({
+  columnFilteringFeature,
+  globalFilteringFeature,
+  rowSortingFeature,
+  rowPaginationFeature,
+  columnVisibilityFeature,
+  columnSizingFeature,
+  filteredRowModel: createFilteredRowModel(),
+  sortedRowModel: createSortedRowModel(),
+  paginatedRowModel: createPaginatedRowModel(),
+  // The three a column without a sortFn of its own is given by what its values are; numbers need none.
+  sortFns: { alphanumeric: sortFn_alphanumeric, datetime: sortFn_datetime, text: sortFn_text },
+});
+
+export type ColumnDef<T extends RowData, V = unknown> = TableColumnDef<typeof features, T, V>;
 
 const PAGE_SIZES = [25, 50, 100, 250];
 const PAGE_CONTROL_LABEL = {
@@ -59,7 +84,7 @@ const PAGE_CONTROL_LABEL = {
   last: 'Last page',
 } as const;
 
-interface Props<T> {
+interface Props<T extends RowData> {
   data: T[] | undefined;
   columns: ColumnDef<T, unknown>[];
   loading?: boolean;
@@ -104,7 +129,7 @@ interface Props<T> {
 export const SERVER_LIST_LIMIT = 1000;
 
 interface Prefs {
-  columnVisibility?: VisibilityState;
+  columnVisibility?: ColumnVisibilityState;
   pageSize?: number;
 }
 
@@ -196,7 +221,7 @@ function useTableNavigationState(fromUrl: boolean, initialSorting: SortingState)
  * The one table used everywhere: sorting, quick search, column chooser,
  * pagination, sticky header, loading and empty states, CSV export.
  */
-export function DataTable<T>({
+export function DataTable<T extends RowData>({
   data,
   columns,
   loading,
@@ -222,7 +247,9 @@ export function DataTable<T>({
   const [filterInput, setFilterInput] = useState(nav.initialFilter);
   const [globalFilter] = useDebouncedValue(filterInput, 200);
   const [prefs] = useState(() => readPrefs(stateKey));
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(prefs.columnVisibility ?? {});
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(
+    prefs.columnVisibility ?? {},
+  );
   const [pageSize, setPageSize] = useState(prefs.pageSize ?? defaultPageSize);
   const rows = useMemo(() => data ?? [], [data]);
 
@@ -254,27 +281,22 @@ export function DataTable<T>({
     [pagination, setPageIndex],
   );
 
-  // TanStack Table hands out fresh functions on a stable object, which the React Compiler cannot
-  // memoise; the build does not run the compiler, and this component must never be memoised by it.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
+  // The table is one stable object that changes inside, which the React Compiler would memoise wrongly;
+  // the build does not run the compiler, and this component must never be memoised by it.
+  const table = useTable({
+    features,
     data: rows,
     columns,
     state: { sorting: nav.sorting, globalFilter, columnVisibility, pagination },
     onSortingChange: nav.setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     getRowId,
-    globalFilterFn: 'includesString',
     autoResetPageIndex: false,
   });
 
   const pageCount = table.getPageCount();
-  const pageIndex = table.getState().pagination.pageIndex;
+  const pageIndex = table.state.pagination.pageIndex;
   const total = table.getFilteredRowModel().rows.length;
   const visibleRows = table.getRowModel().rows;
 
@@ -287,7 +309,7 @@ export function DataTable<T>({
     const cols = table.getVisibleLeafColumns().filter((c) => c.accessorFn);
     const headers = cols.map((c) => (typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id));
     const body = table
-      .getPrePaginationRowModel()
+      .getPrePaginatedRowModel()
       .rows.map((r) => cols.map((c) => redactCell(r.original, c.id, r.getValue(c.id))));
     downloadText(
       `${exportName}-${dayjs().format('YYYYMMDD-HHmmss')}.csv`,
@@ -296,7 +318,7 @@ export function DataTable<T>({
     );
   };
 
-  const activate = (row: Row<T>) => onRowClick?.(row.original);
+  const activate = (row: Row<typeof features, T>) => onRowClick?.(row.original);
 
   return (
     <Stack gap="xs">
@@ -494,7 +516,7 @@ export function DataTable<T>({
                 </Table.Td>
               </Table.Tr>
             ) : (
-              visibleRows.map((row: Row<T>) => (
+              visibleRows.map((row: Row<typeof features, T>) => (
                 <Table.Tr
                   key={row.id}
                   className={onRowClick ? 'clickable-row' : undefined}
