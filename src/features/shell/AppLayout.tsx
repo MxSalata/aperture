@@ -115,7 +115,7 @@ function ServerChip() {
         </Badge>
       ) : null}
       {readOnly ? (
-        <Tooltip label="This tab sends nothing that changes the instance; turn it off in the account menu">
+        <Tooltip label="This tab sends nothing that changes the instance but Aperture's own index of log entries; turn it off in the account menu">
           <Badge
             size="xs"
             variant="filled"

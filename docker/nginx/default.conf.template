@@ -9,7 +9,9 @@
 #                      browser cannot call another IRIS directly. Only a proxy of your own that adds
 #                      CORS headers in front of that instance would need to be listed here.
 #
-# Several instances behind this one nginx: give each its own path prefix and proxy it like
+# Several instances behind this one nginx, only when the same people administer them: to the browser
+# they are one site, so whoever controls one of them can act as an administrator who opens a link to
+# it, on the others too. Otherwise give each a host name or a port of its own. Give each its own path prefix and proxy it like
 # /api/admin/ below, then save a connection profile in Aperture whose base URL is the prefix
 # (Connections → Add → Base URL "/iris-b"). Same origin, so no CORS and no browser dialogs:
 #

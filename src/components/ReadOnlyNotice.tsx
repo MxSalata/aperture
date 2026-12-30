@@ -5,7 +5,8 @@ import { IconLock } from '@tabler/icons-react';
 export function ReadOnlyNotice() {
   return (
     <Alert color="orange" variant="light" icon={<IconLock size={16} />} title="This tab is read-only">
-      It sends nothing that changes the instance. Turn read-only off in the account menu to go on.
+      It sends nothing that changes the instance but Aperture&apos;s own index of log entries. Turn read-only
+      off in the account menu to go on.
     </Alert>
   );
 }

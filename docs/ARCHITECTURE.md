@@ -194,7 +194,9 @@ only a field changed on both sides stops the write. The security types send the 
 sessionStorage (`stores/readOnly.ts`), so it survives a reload of that tab and no other tab sees
 it. The middleware then refuses, before anything is sent, every request that is not a read
 (`api/readOnly.ts`: GET, HEAD, the reads the API takes as POST such as audit records and database
-info, and cancelling or pausing a task that is itself a read). The refusal is an `ApiError` with
+info, and cancelling or pausing a task that is itself a read). One request that writes is still sent:
+`POST /api/aperture/logs/index`, which brings Aperture's own index of log entries up to date when somebody
+asks for similar entries. The refusal is an `ApiError` with
 status 0 and says why; it does not count against reachability. The review and confirm dialogs
 disable their action and say so. It is a safety catch, not a security control: the account's
 privileges on the server are what decide.

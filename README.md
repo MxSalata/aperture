@@ -235,7 +235,7 @@ cd aperture
 docker compose -f docker-compose.build.yml up --build
 ```
 
-- http://localhost:8080 - Aperture behind nginx (proxies `/api/admin`, `/api/monitor`, `/api/mgmnt`, `/api/aperture`, `/api/atelier`, `/api/interop-editors` and `/csp/fhir-management/api` to IRIS, and of `/csp/healthshare` only what the FHIR screens read: same origin, so no CORS and no Basic-auth pop-ups; sends a Content-Security-Policy). A second instance goes behind the same nginx under a path prefix (`/iris-b`, the pattern is documented in [`docker/nginx/default.conf.template`](https://github.com/MxSalata/aperture/blob/main/docker/nginx/default.conf.template)) and gets a connection profile with that prefix as its base URL
+- http://localhost:8080 - Aperture behind nginx (proxies `/api/admin`, `/api/monitor`, `/api/mgmnt`, `/api/aperture`, `/api/atelier`, `/api/interop-editors` and `/csp/fhir-management/api` to IRIS, and of `/csp/healthshare` only what the FHIR screens read: same origin, so no CORS and no Basic-auth pop-ups; sends a Content-Security-Policy). A second instance that the same people administer goes behind the same nginx under a path prefix (`/iris-b`, the pattern is documented in [`docker/nginx/default.conf.template`](https://github.com/MxSalata/aperture/blob/main/docker/nginx/default.conf.template)) and gets a connection profile with that prefix as its base URL. Do not put instances with different administrators behind one address: whoever controls one of them can act as an administrator who opens a link to it. Give each a host name or a port of its own
 - http://localhost:52773/aperture/index.html - Aperture served by IRIS itself (the committed `www/` build, refreshed with `npm run build:www`)
 - Sign in as `_SYSTEM` with `IRIS_PASSWORD` from `.env`, or with `SYS` when none is set.
 
@@ -334,7 +334,7 @@ The portal and the APIs share an origin (the SysAdmin API sends no CORS headers,
 
 - **Only your own tokens.** The portal holds the tokens IRIS gave you, in the browser tab's sessionStorage for the tab's life, and ends the session as soon as IRIS refuses them. The password a JWT session gives for the applications that take a password only (the log reader, REST services and SQL) stays in the tab's memory.
 - **A small footprint on the instance.** At run time the package writes nothing but its own wording index, two tables in its namespace; the log reader only reads, in bounded windows, the files IRIS itself writes. At install time it creates its two web applications and enables password and JWT authentication on `/api/admin`: review that before installing on an existing instance.
-- **No script but the portal's own.** Every page carries a Content-Security-Policy, as a header behind nginx and in the page itself when IRIS serves it, that admits scripts from the portal's own files only and calls to its own origin only.
+- **No script but the portal's own.** Every page carries a Content-Security-Policy, as a header behind nginx and in the page itself when IRIS serves it, that admits scripts from the portal's own origin only, and calls to it only. That origin holds the portal's files and what IRIS answers behind the same address, so with several instances behind one nginx it is only as safe as each of them: "From the sources" above says when that is all right.
 - **Run it behind TLS.** IRIS's web server and the nginx here speak plain HTTP.
 
 ## Contest technology bonuses

@@ -319,7 +319,7 @@ export default function LoginPage() {
               <Checkbox
                 size="xs"
                 label="Read-only tab"
-                description="This tab sends nothing that changes the instance, until you turn it off in the account menu"
+                description="This tab sends nothing that changes the instance but Aperture's own index of log entries, until you turn it off in the account menu"
                 checked={readOnly}
                 onChange={(e) => setReadOnly(e.currentTarget.checked)}
               />

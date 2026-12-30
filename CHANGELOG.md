@@ -35,6 +35,10 @@
   encoded slash. Where several instances stand behind one proxy, opening such a link sent the session's token or password to
   another of them. Now nothing is sent, and the page says why. This holds for productions, FHIR servers, SQL, the logs, the
   descriptions of REST services and the SysAdmin API; in requests exported for other tools, `..` before a `?` or `#` goes too.
+- **Several instances behind one nginx** are for the case that the same people administer them all. To the browser they are one
+  site, so whoever controls one can act as an administrator who opens a link to it. The README and the nginx template say so now;
+  instances with different administrators each need a host name or a port of their own.
+- The texts about the read-only tab say that it still brings Aperture's own index of log entries up to date.
 - Numbers inside a secret object, such as a PIN in a wallet secret, are hidden like texts, and so is the text of a license key
   file.
 - In a CSV file, a text that begins with a negative number and goes on as a formula after a line break gets its apostrophe.
