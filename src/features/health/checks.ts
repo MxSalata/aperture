@@ -90,7 +90,7 @@ export const CHECKS: CheckInfo[] = [
   },
   {
     id: 'databases',
-    title: 'Databases mounted, writable, mounted at startup, within their maximum size',
+    title: 'Databases mounted, writable, within their maximum size',
     area: 'Databases',
     needs: ['%Admin_Manage:U'],
     reads: 'GET /v2/databases, GET /v2/database-dirs',
@@ -259,8 +259,8 @@ const READ_ONLY_BY_DESIGN = new Set(['IRISLIB', 'ENSLIB', 'HSLIB', 'HSSYSLIB', '
 export interface DatabaseFacts {
   name: string;
   directory: string;
-  mounted?: boolean;
-  readOnly?: boolean;
+  /** As IRIS lists it: `Mounted/RW`, `Mounted/R` or `Dismounted`; without one, nothing is known. */
+  status?: string;
   /** MB */
   sizeMB?: number;
   /** MB, or "Unlimited" / 0 for no limit. */
@@ -276,7 +276,7 @@ export function checkDatabases(dbs: DatabaseFacts[], read: number): Finding[] {
       label: db.name || db.directory,
     };
     const base = [f('Database', db.name), f('Directory', db.directory)];
-    if (db.mounted === false)
+    if (db.status && !/^mounted/i.test(db.status))
       out.push(
         finding(
           'databases',
@@ -285,11 +285,11 @@ export function checkDatabases(dbs: DatabaseFacts[], read: number): Finding[] {
           `${db.name} is not mounted`,
           'Nothing can read or write it; every access to a global mapped there fails.',
           'Mount it from the database’s screen (Actions, Mount), or dismount it on purpose and remove the configuration entry.',
-          { source: src, read, fields: [...base, f('Mounted', db.mounted)] },
+          { source: src, read, fields: [...base, f('Status', db.status)] },
           link,
         ),
       );
-    if (db.readOnly && !READ_ONLY_BY_DESIGN.has(db.name.toUpperCase()))
+    if (/^mounted\/r$/i.test(db.status ?? '') && !READ_ONLY_BY_DESIGN.has(db.name.toUpperCase()))
       out.push(
         finding(
           'databases',
@@ -298,7 +298,7 @@ export function checkDatabases(dbs: DatabaseFacts[], read: number): Finding[] {
           `${db.name} is read-only`,
           'Writes to it fail with <PROTECT>. IRIS mounts a database read-only when its file is on read-only media or was marked so; only its library databases are read-only by design.',
           'If this is not intended, check the file’s permissions and the mount options, then mount it read-write.',
-          { source: src, read, fields: [...base, f('ReadOnly', db.readOnly)] },
+          { source: src, read, fields: [...base, f('Status', db.status)] },
           link,
         ),
       );
@@ -813,10 +813,10 @@ export function checkSystemMonitor(d: DashboardFacts | undefined, read: number):
     finding(
       'system-monitor',
       'stopped',
-      // Advice: IRIS 2026.2 answers false while ^%SYSMONMGR says that the monitor and its sensors run.
+      // Advice: IRIS 2026.2 and 2026.3 answer false while ^%SYSMONMGR says that the monitor and its sensors run.
       'advice',
       'IRIS reports the system monitor as not running',
-      'IRIS 2026.2 can report this while the monitor runs. When it really is stopped, IRIS raises no alerts for disk, journal, licence or write-daemon trouble.',
+      'IRIS 2026.2 and 2026.3 report this also while the monitor runs, so it may be a false alarm. When it really is stopped, IRIS raises no alerts for disk, journal, licence or write-daemon trouble.',
       'See for certain in the terminal, in %SYS: ^%SYSMONMGR, option 4. Option 1 starts it.',
       {
         source: 'GET /v2/monitor/dashboard/main',

@@ -142,4 +142,53 @@ describe('the health check runner', () => {
     expect(needsLabel(['%Admin_Secure:U'])).toBe('%Admin_Secure');
     expect(needsLabel(['%Admin_Task:U', '%Admin_Operate:U'])).toBe('%Admin_Task or %Admin_Operate');
   });
+
+  it('finds a database that is dismounted, and one that is read-only, in what IRIS lists', async () => {
+    await signIn('_SYSTEM');
+    // IRIS 2026.2, 30 December 2026: a dismounted database, a read-only one and a library of its own. The list has
+    // no `Mounted` and no `ReadOnly`; only the answer for a single database has them.
+    const row = (dir: string, Status: string) => ({
+      Directory: `/usr/irissys/mgr/${dir}/`,
+      MaxSize: 'Unlimited',
+      Size: 11,
+      Status,
+      Resource: '%DB_%DEFAULT',
+      Encrypted: false,
+      EncryptionKeyID: '',
+      EncryptionVersion: '0',
+      Mirrored: false,
+      SFN: 9,
+    });
+    server.use(
+      http.get('*/api/admin/v2/databases', () =>
+        HttpResponse.json({
+          result: ['ENSLIB', 'N2LAB', 'N2RO', 'USER'].map((Name) => ({
+            Name,
+            Directory: `/usr/irissys/mgr/${Name.toLowerCase()}/`,
+          })),
+        }),
+      ),
+      http.get('*/api/admin/v2/database-dirs', () =>
+        HttpResponse.json({
+          result: [
+            row('enslib', 'Mounted/R'),
+            row('n2lab', 'Dismounted'),
+            row('n2ro', 'Mounted/R'),
+            row('user', 'Mounted/RW'),
+          ],
+        }),
+      ),
+    );
+    const report = await runHealthCheck({
+      info: useSession.getState().info,
+      account: '_SYSTEM',
+      logsReady: true,
+    });
+    expect(
+      report.findings.filter((f) => f.id.startsWith('databases:')).map((f) => [f.id, f.severity]),
+    ).toEqual([
+      ['databases:N2LAB:mounted', 'critical'],
+      ['databases:N2RO:read-only', 'warning'],
+    ]);
+  });
 });

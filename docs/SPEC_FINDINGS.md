@@ -92,8 +92,12 @@ device's `Alias` and a task's `ExpiresDays` an empty string), and `discover=fals
 `POST /v2/security/oauth2/client/server-definition` answers 500 where `discover=0` works. They are listed,
 with the run that found them, in [COVERAGE.md](COVERAGE.md).
 
-`Status.SystemMonitor` of `GET /v2/monitor/dashboard/main` stays `false` on IRIS Community 2026.2 while `^%SYSMONMGR`,
+`Status.SystemMonitor` of `GET /v2/monitor/dashboard/main` stays `false` on IRIS 2026.2 and 2026.3 while `^%SYSMONMGR`,
 option 4, reports the System Monitor and its sensors as `OK` and `messages.log` says it started (30 December 2026, in
 containers up for one to five minutes). The dashboard therefore says "Reported stopped", and the Health check gives
-advice, not a warning. `MountAtStartup` of a database counts on cluster systems only, as the specification says: IRIS mounts
+advice, not a warning: a monitor that really is stopped reads the same. `MountAtStartup` of a database counts on cluster systems only, as the specification says: IRIS mounts
 `USER` and `ENSLIB`, which come with `false`, by itself.
+
+`GET /v2/database-dirs` tells whether a database is mounted only in `Status` (`Mounted/RW`, `Mounted/R`, `Dismounted`);
+`Mounted` is in the answer for a single one (`GET /v2/database-dir`). The Health check read `Mounted` in the list, so before
+1.7.6 it never reported a dismounted or a read-only database.

@@ -57,18 +57,17 @@ describe('health checks', () => {
   it('databases: not mounted, read-only (except the libraries), near the maximum', () => {
     const findings = checkDatabases(
       [
-        { name: 'USER', directory: '/mgr/user/', mounted: false },
-        { name: 'ENSLIB', directory: '/mgr/enslib/', mounted: true, readOnly: true },
+        { name: 'USER', directory: '/mgr/user/', status: 'Dismounted' },
+        { name: 'ENSLIB', directory: '/mgr/enslib/', status: 'Mounted/R' },
         {
           name: 'APP',
           directory: '/mgr/app/',
-          mounted: true,
-          readOnly: true,
+          status: 'Mounted/R',
           sizeMB: 950,
           maxSize: '1000',
         },
-        { name: 'FULL', directory: '/mgr/full/', mounted: true, sizeMB: 98, maxSize: 100 },
-        { name: 'FREE', directory: '/mgr/free/', mounted: true, sizeMB: 500, maxSize: 'Unlimited' },
+        { name: 'FULL', directory: '/mgr/full/', status: 'Mounted/RW', sizeMB: 98, maxSize: 100 },
+        { name: 'FREE', directory: '/mgr/free/', status: 'Mounted/RW', sizeMB: 500, maxSize: 'Unlimited' },
       ],
       READ,
     );

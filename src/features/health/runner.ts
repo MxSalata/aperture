@@ -161,8 +161,7 @@ export async function runHealthCheck(ctx: RunContext): Promise<HealthReport> {
         rows.map((r) => ({
           name: r.Name || r.Directory || '',
           directory: r.Directory ?? '',
-          mounted: (r.local as { Mounted?: boolean } | undefined)?.Mounted,
-          readOnly: (r.local as { ReadOnly?: boolean } | undefined)?.ReadOnly,
+          status: r.local?.Status,
           sizeMB: r.SizeMB,
           maxSize: r.MaxSize,
         })),
