@@ -9,7 +9,8 @@ Run for release 1.7.6 on throwaway containers of the image built from it, on
 | `scripts/live/write-contract.mjs --mutate --check` | the recorded contract of 154 writes holds |
 | `scripts/live-check.mjs --mutate` | 31 of 31 |
 | `scripts/live-check.mjs` through the portal's own image (nginx 1.31.11), and without it | 28 of 28 each |
-| `e2e/live/sign-out.spec.ts`, `sql.spec.ts`, `walk.spec.ts`, `similar.spec.ts` | passed; one step of the last two skipped itself |
+| `e2e/live/sign-out.spec.ts`, `sql.spec.ts`, `walk.spec.ts`, `similar.spec.ts` | passed; the walk as an operator skipped itself, having no such account |
+| `e2e/live/productions.spec.ts`, with the production described below | 2 of 2: the production and its failing host, and a host stopped and started again |
 | `scripts/live/rotation-check.mjs` | the wording index survives the rotation of `messages.log` |
 | `scripts/live/refused-password.sh` | 7 of 7 |
 | A password changed in IRIS, then a restart | the new password signs in, the old one does not |
@@ -17,7 +18,8 @@ Run for release 1.7.6 on throwaway containers of the image built from it, on
 | Update from 1.7.5 by IPM inside its container | a role and 447 indexed log entries are kept |
 | Removal as the README describes it | the page, the classes and the wording index are gone |
 
-The forms and the other browser checks ran with the development server in front of IRIS, the rest by script. IRIS for
+The checks of the pages, the forms and the API ran on the last state of the release. Those of the container, the contract,
+the update and the removal ran before its last changes, which touch only the pages. The forms and the other browser checks ran with the development server in front of IRIS, the rest by script. IRIS for
 Health, a production with real hosts on this build, and IRIS 2026.3 were not tried this time.
 
 ## Secrets in what IRIS says about a production
@@ -36,7 +38,7 @@ clear, in these forms:
 | a host's comment, and its copy in the settings; the description of the production | as it was written |
 
 A browser then went through the page of the release, on the same IRIS, and looked for the invented passwords in the page's
-source and in every file. None was there:
+source and in every file, 25 looks in all. None was there; the same walk on the image of 1.7.5 found one in 13 of the 25:
 
 - the list of productions; the production with its hosts, comments and last errors, and its CSV file;
 - for each of three hosts, the tabs Event log, Messages, Queue, Connections and Settings, and the CSV file of each table that had
@@ -44,9 +46,9 @@ source and in every file. None was there:
 - the Activity screen and the browser's storage.
 
 Unit tests plant a password in the answer and in the error of each of the 11 requests of this API, and check that the API has
-one way in. 7,680 made-up texts (12 names, 16 kinds of value, 10 kinds of list, `=` and `:`) show nothing of theirs. Of
-39,462 default values of the properties of IRIS's own interoperability classes, a setting whose name does not say that it is a
-secret changes none.
+one way in. 7,680 made-up texts (12 names, 16 kinds of value, 10 kinds of list, `=` and `:`) show nothing of theirs.
+None of the 39,462 default values of the properties of IRIS's own interoperability classes changes, unless the property's
+own name says that it is a secret.
 
 ## A database that is not mounted
 
