@@ -114,7 +114,7 @@ The demo is Aperture itself, built with a mock of the whole API that runs in the
 
 Beyond the six areas, three screens of 1.4 to 1.6: _Interoperability → Productions_, _SQL_ (in Operations) and _Health → FHIR servers_.
 
-Every screen and what it does, area by area: [docs/FEATURES.md](docs/FEATURES.md).
+Every screen and what it does, area by area: [docs/FEATURES.md](https://github.com/MxSalata/aperture/blob/main/docs/FEATURES.md).
 
 ## Run it on real IRIS
 
@@ -128,7 +128,7 @@ One container: the official IRIS Community 2026.2 image with Aperture installed 
 docker run -d --name aperture -p 127.0.0.1:52773:52773 ghcr.io/mxsalata/aperture
 ```
 
-Then open http://localhost:52773/aperture/index.html and sign in as `_SYSTEM` (or `SuperUser`) with `SYS`, the image's demonstration password. For anything but a try-out, give the container a password of its own with `-e IRIS_PASSWORD=...`: it becomes the password of the accounts people sign in with (`_SYSTEM`, `SuperUser`, `Admin` and the others that are enabled) at the container's first start, and a restart keeps any password changed in IRIS since. IRIS's rules apply: by default 3 to 255 letters, digits and punctuation. When IRIS refuses it, `SYS` does not stay in force: the accounts get a random password that nobody knows, the log says so (`docker logs aperture`), and a container started with a valid password sets it. `CSPSystem`, which holds no role and which only the Web Gateway inside the container signs in with, gets a random password instead of `SYS`; should the gateway not answer after that, the log says so and the container is unhealthy. (A Web Gateway of your own needs an account of its own, with a password you set in IRIS.) To keep it running with a password of its own, use [Docker Compose](https://github.com/MxSalata/aperture#docker-compose).
+Wait some seconds for IRIS to start, then open http://localhost:52773/aperture/index.html and sign in as `_SYSTEM` (or `SuperUser`) with `SYS`, the image's demonstration password. For anything but a try-out, give the container a password of its own with `-e IRIS_PASSWORD=...`: it becomes the password of the accounts people sign in with (`_SYSTEM`, `SuperUser`, `Admin` and the others that are enabled) at the container's first start, and a restart keeps any password changed in IRIS since. IRIS's rules apply: by default 3 to 255 letters, digits and punctuation. When IRIS refuses it, `SYS` does not stay in force: the accounts get a random password that nobody knows, the log says so (`docker logs aperture`), and a container started with a valid password sets it. `CSPSystem`, which holds no role and which only the Web Gateway inside the container signs in with, gets a random password instead of `SYS`; should the gateway not answer after that, the log says so and the container is unhealthy. (A Web Gateway of your own needs an account of its own, with a password you set in IRIS.) To keep it running with a password of its own, use [Docker Compose](https://github.com/MxSalata/aperture#docker-compose).
 
 CI publishes the image only after checking it against the SysAdmin API: with a password set at start, across a restart, and with the demonstration password. `latest` and an immutable `main-<sha>` tag come from `main` (the version's tag once, when it is new), `edge` from a feature branch.
 
@@ -136,9 +136,11 @@ CI publishes the image only after checking it against the SysAdmin API: with a p
 
 The same image, set up to stay: a password of its own, and back after a reboot. Compose runs it as one service, IRIS with Aperture inside, whose own web server serves the portal and the APIs it calls on one port, 52773 ([why one image](https://github.com/MxSalata/aperture#why-one-image)).
 
+If you ran the single command above, remove that container first, since both are named `aperture` and use port 52773: `docker rm -f aperture`.
+
 Two files in a folder, with no clone and no build:
 
-1. Make a folder for it and save [`docker-compose.yml`](docker-compose.yml) there:
+1. Make a folder for it and save [`docker-compose.yml`](https://github.com/MxSalata/aperture/blob/main/docker-compose.yml) there:
 
    ```bash
    mkdir aperture && cd aperture
@@ -233,11 +235,11 @@ cd aperture
 docker compose -f docker-compose.build.yml up --build
 ```
 
-- http://localhost:8080 - Aperture behind nginx (proxies `/api/admin`, `/api/monitor`, `/api/mgmnt`, `/api/aperture`, `/api/atelier`, `/api/interop-editors` and `/csp/fhir-management/api` to IRIS, and of `/csp/healthshare` only what the FHIR screens read: same origin, so no CORS and no Basic-auth pop-ups; sends a Content-Security-Policy). A second instance goes behind the same nginx under a path prefix (`/iris-b`, the pattern is documented in [`docker/nginx/default.conf.template`](docker/nginx/default.conf.template)) and gets a connection profile with that prefix as its base URL
+- http://localhost:8080 - Aperture behind nginx (proxies `/api/admin`, `/api/monitor`, `/api/mgmnt`, `/api/aperture`, `/api/atelier`, `/api/interop-editors` and `/csp/fhir-management/api` to IRIS, and of `/csp/healthshare` only what the FHIR screens read: same origin, so no CORS and no Basic-auth pop-ups; sends a Content-Security-Policy). A second instance goes behind the same nginx under a path prefix (`/iris-b`, the pattern is documented in [`docker/nginx/default.conf.template`](https://github.com/MxSalata/aperture/blob/main/docker/nginx/default.conf.template)) and gets a connection profile with that prefix as its base URL
 - http://localhost:52773/aperture/index.html - Aperture served by IRIS itself (the committed `www/` build, refreshed with `npm run build:www`)
 - Sign in as `_SYSTEM` with `IRIS_PASSWORD` from `.env`, or with `SYS` when none is set.
 
-The `iris` service is built from [`docker/iris/Dockerfile`](docker/iris/Dockerfile) on top of `intersystems/iris-community:2026.2`, pinned by digest (`sha256:cd2ebcab…50bdaa`, Build 221U). The portal image pins `node:22-alpine` and `nginx:1.31-alpine` by digest, and CI pins every GitHub Action to a commit. At build time [`docker/iris/init.script`](docker/iris/init.script) fetches the InterSystems Package Manager from the community registry (installer 0.10.9, checked against its SHA-256) and installs Aperture through its own IPM package (`zpm "load"` of [`module.xml`](module.xml)): the built portal is copied into the instance's manager directory (`mgr/aperture/`), the `/aperture` web application is created, the `/api/aperture` log reader ([`Aperture.API`](ipm/cls/Aperture/API.cls) over [`Aperture.Logs`](ipm/cls/Aperture/Logs.cls), Embedded Python) is created, and [`Aperture.Installer`](ipm/cls/Aperture/Installer.cls), also Embedded Python, enables `/api/admin` with password + JWT authentication. The build log ends with the installer's readiness report; you can print it again at any time:
+The `iris` service is built from [`docker/iris/Dockerfile`](https://github.com/MxSalata/aperture/blob/main/docker/iris/Dockerfile) on top of `intersystems/iris-community:2026.2`, pinned by digest (`sha256:cd2ebcab…50bdaa`, Build 221U). The portal image pins `node:22-alpine` and `nginx:1.31-alpine` by digest, and CI pins every GitHub Action to a commit. At build time [`docker/iris/init.script`](https://github.com/MxSalata/aperture/blob/main/docker/iris/init.script) fetches the InterSystems Package Manager from the community registry (installer 0.10.9, checked against its SHA-256) and installs Aperture through its own IPM package (`zpm "load"` of [`module.xml`](https://github.com/MxSalata/aperture/blob/main/module.xml)): the built portal is copied into the instance's manager directory (`mgr/aperture/`), the `/aperture` web application is created, the `/api/aperture` log reader ([`Aperture.API`](https://github.com/MxSalata/aperture/blob/main/ipm/cls/Aperture/API.cls) over [`Aperture.Logs`](https://github.com/MxSalata/aperture/blob/main/ipm/cls/Aperture/Logs.cls), Embedded Python) is created, and [`Aperture.Installer`](https://github.com/MxSalata/aperture/blob/main/ipm/cls/Aperture/Installer.cls), also Embedded Python, enables `/api/admin` with password + JWT authentication. The build log ends with the installer's readiness report; you can print it again at any time:
 
 ```bash
 docker exec aperture iris session IRIS -U USER "##class(Aperture.Installer).Doctor()"   # aperture-iris when built from the sources
@@ -248,15 +250,21 @@ docker exec aperture iris session IRIS -U USER "##class(Aperture.Installer).Doct
 - **More than 20 CPU cores.** IRIS Community stops at start-up with _Invalid Community Edition license, may have exceeded core limit_ (reported by the IRIS Atrium entry). Give the container 20 cores at most: `docker run --cpuset-cpus=0-19 ...`, or with Compose a `docker-compose.override.yml` next to the compose file: `services: { iris: { cpuset: "0-19" } }`.
 - **Other machines.** The ports are published on `127.0.0.1` only by default. To use Aperture from other machines, set `IRIS_PASSWORD`, put TLS in front (nginx and IRIS's web server speak plain HTTP), then start with `APERTURE_BIND=0.0.0.0`.
 - **The address.** IRIS's built-in web server needs the file name: a bare `/aperture/` answers 404.
-- **IRIS for Health.** IRIS for Health Community 2026.2 is tested too, against a real instance ([evidence](docs/verification/2026-09-23-irishealth-2026.2/)), and the FHIR servers screens need it: to build on it, put `IRIS_IMAGE=containers.intersystems.com/intersystems/irishealth-community:2026.2@sha256:7c06b6b3d950bc25f3e353b0a65db0c4045f251fb9103eade63514302b662cf3` in a `.env` file next to `docker-compose.build.yml`.
+- **IRIS for Health.** IRIS for Health Community 2026.2 is tested too, against a real instance ([evidence](https://github.com/MxSalata/aperture/tree/main/docs/verification/2026-09-23-irishealth-2026.2)), and the FHIR servers screens need it: to build on it, put `IRIS_IMAGE=containers.intersystems.com/intersystems/irishealth-community:2026.2@sha256:7c06b6b3d950bc25f3e353b0a65db0c4045f251fb9103eade63514302b662cf3` in a `.env` file next to `docker-compose.build.yml`.
 
 ### IPM
+
+This needs IRIS 2026.2 or later and the [InterSystems Package Manager](https://github.com/intersystems/ipm). In the IRIS terminal, in the namespace where IPM is installed, usually `USER`:
 
 ```objectscript
 zpm "install iris-aperture"
 ```
 
-(If it answers that no repositories are configured, run `zpm "repo -reset-defaults"` once and repeat it.) The package copies the pre-built portal (`www/`) into the instance's manager directory (`mgr/aperture/`, which durable %SYS keeps across container updates), creates the `/aperture` web application and the `/api/aperture` log reader (a read-only `%CSP.REST` class over an Embedded Python file reader, needs `%Admin_Operate:USE`) with its wording index (`Aperture.LogLine`, a `%Library.Vector` column under an HNSW index, the package's only tables), and runs [`Aperture.Installer`](ipm/cls/Aperture/Installer.cls), an Embedded Python class that enables `/api/admin` with password and JWT authentication and prints a readiness report (IRIS version, JWT availability, the API's authentication settings, the portal's files, the log reader and the log files it can read, and whether `/api/interop-editors` takes the session's token for the Productions screens). Then open `http://<host>:52773/aperture/index.html`. From a checkout, `zpm "load /path/to/aperture"` installs the same package; `##class(Aperture.Installer).Doctor()` prints the report again.
+If it answers that no repositories are configured, as a new IPM does, run `zpm "repo -reset-defaults"` once and repeat it. Then open `http://<host>:52773/aperture/index.html` and sign in with an account of that IRIS. On a new IRIS, `_SYSTEM` has to change its default password first, and until then Aperture's sign-in fails: sign in once at `http://<host>:52773/csp/sys/UtilHome.csp`, which asks for a new one.
+
+To remove it, empty the wording index and uninstall, in the same namespace: `Do ##class(Aperture.LogIndex).Drop()`, then `zpm "uninstall iris-aperture"`.
+
+The package copies the pre-built portal (`www/`) into the instance's manager directory (`mgr/aperture/`, which durable %SYS keeps across container updates), creates the `/aperture` web application and the `/api/aperture` log reader (a read-only `%CSP.REST` class over an Embedded Python file reader, needs `%Admin_Operate:USE`) with its wording index (`Aperture.LogLine`, a `%Library.Vector` column under an HNSW index, the package's only tables), and runs [`Aperture.Installer`](https://github.com/MxSalata/aperture/blob/main/ipm/cls/Aperture/Installer.cls), an Embedded Python class that enables `/api/admin` with password and JWT authentication and prints a readiness report (IRIS version, JWT availability, the API's authentication settings, the portal's files, the log reader and the log files it can read, and whether `/api/interop-editors` takes the session's token for the Productions screens). From a checkout, `zpm "load /path/to/aperture"` installs the same package; `##class(Aperture.Installer).Doctor()` prints the report again.
 
 ### Requirements on the IRIS side
 
@@ -306,7 +314,7 @@ Other scripts:
 | `/api/interop-editors` | interoperability productions: their state, hosts, event logs, messages and queues (the API of IRIS's own Interoperability UI, with the session's own token) |
 | `/api/aperture` | the package's own read-only log reader and wording index (Embedded Python, IRIS Vector Search) |
 
-The portal and the APIs share an origin (the SysAdmin API sends no CORS headers, by design), so the same build is served by IRIS itself, behind nginx, or by the Vite dev server's proxy; the demo swaps the network for the in-browser mock. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The portal and the APIs share an origin (the SysAdmin API sends no CORS headers, by design), so the same build is served by IRIS itself, behind nginx, or by the Vite dev server's proxy; the demo swaps the network for the in-browser mock. More in [docs/ARCHITECTURE.md](https://github.com/MxSalata/aperture/blob/main/docs/ARCHITECTURE.md).
 
 <details>
 <summary>How the client works</summary>
@@ -334,10 +342,10 @@ The portal and the APIs share an origin (the SysAdmin API sends no CORS headers,
 | Bonus | Where to see it |
 | --- | --- |
 | Community Opportunity ideas | [DPI-I-966](https://ideas.intersystems.com/ideas/DPI-I-966): every rotated `messages.log` readable in the portal (Logs → Messages log). [DPI-I-813](https://ideas.intersystems.com/ideas/DPI-I-813): requests generated from OpenAPI for Postman, VS Code and curl (REST services → Export; API Explorer) |
-| Embedded Python | [`Aperture.Installer`](ipm/cls/Aperture/Installer.cls) (configures `/api/admin`, prints the readiness report), [`Aperture.Logs`](ipm/cls/Aperture/Logs.cls) (the log reader), [`Aperture.LogIndex`](ipm/cls/Aperture/LogIndex.cls) and [`aperture_vectors.py`](ipm/python/lib/aperture_vectors.py) (the wording index) |
-| Vector Search | [`Aperture.LogLine`](ipm/cls/Aperture/LogLine.cls): a `%Library.Vector` of 256 doubles under a `%SQL.Index.HNSW` index; `/api/aperture/logs/similar` ranks with `VECTOR_COSINE` (Logs → Messages log: open an entry) |
-| Docker | `ghcr.io/mxsalata/aperture`, [`docker-compose.yml`](docker-compose.yml), [`docker-compose.build.yml`](docker-compose.build.yml) |
-| IPM | `zpm "install iris-aperture"` ([`module.xml`](module.xml)) |
+| Embedded Python | [`Aperture.Installer`](https://github.com/MxSalata/aperture/blob/main/ipm/cls/Aperture/Installer.cls) (configures `/api/admin`, prints the readiness report), [`Aperture.Logs`](https://github.com/MxSalata/aperture/blob/main/ipm/cls/Aperture/Logs.cls) (the log reader), [`Aperture.LogIndex`](https://github.com/MxSalata/aperture/blob/main/ipm/cls/Aperture/LogIndex.cls) and [`aperture_vectors.py`](https://github.com/MxSalata/aperture/blob/main/ipm/python/lib/aperture_vectors.py) (the wording index) |
+| Vector Search | [`Aperture.LogLine`](https://github.com/MxSalata/aperture/blob/main/ipm/cls/Aperture/LogLine.cls): a `%Library.Vector` of 256 doubles under a `%SQL.Index.HNSW` index; `/api/aperture/logs/similar` ranks with `VECTOR_COSINE` (Logs → Messages log: open an entry) |
+| Docker | `ghcr.io/mxsalata/aperture`, [`docker-compose.yml`](https://github.com/MxSalata/aperture/blob/main/docker-compose.yml), [`docker-compose.build.yml`](https://github.com/MxSalata/aperture/blob/main/docker-compose.build.yml) |
+| IPM | `zpm "install iris-aperture"` ([`module.xml`](https://github.com/MxSalata/aperture/blob/main/module.xml)) |
 | Online demo | https://aperture.mxsalata.com/ |
 | Articles | [Aperture: a management portal for InterSystems IRIS, with no separate application server](https://community.intersystems.com/post/aperture-management-portal-intersystems-iris-no-separate-application-server) and [20 places where the SysAdmin API specification and IRIS disagree](https://community.intersystems.com/post/20-places-where-sysadmin-api-specification-and-iris-disagree), on the Developer Community |
 | YouTube video | [Aperture: a Management Portal for InterSystems IRIS on the SysAdmin REST API](https://youtu.be/5U8rcPj7wJ4): the online demo, the IPM install on IRIS for Health 2026.2 and the Docker image, then every screen |
@@ -352,10 +360,10 @@ Two ideas with the "Community Opportunity" status on the [InterSystems Ideas Por
 
 ## Verified against real IRIS
 
-- **On IRIS for Health 2026.2** (Build 221U), [docs/COVERAGE.md](docs/COVERAGE.md) accounts for every one of the 273 operations: 139 verified on that instance (every read that had an object to read, and each write with its evidence, undone after its check); a hand-made screen calls 139 as well, a different set with more writes in it, and the online demo answers 173. Every screen of 1.0.1 was walked as an administrator and as an operator, from a browser in another time zone ([evidence](docs/verification/)); the Productions, SQL and FHIR servers screens were checked as an administrator (below).
-- **On IRIS Community 2026.2, in CI, on every push:** the `verify-iris` job builds the image (Aperture installed by `zpm "load"` of its `module.xml`, the Embedded Python installer), starts it and runs [`scripts/live-check.mjs`](scripts/live-check.mjs): JWT sign-in and refresh, `/info`, list shapes, the error envelope, a full `202` round trip, the portal served at `/aperture/index.html`, the log reader and a similar-entries query on the wording index. It checks the image with a password set at start and with the demonstration one before publishing it.
-- **Productions, SQL and FHIR, on IRIS for Health 2026.2, 18 and 19 October 2026:** the answers of `/api/interop-editors` are recorded in [docs/verification/2026-10-18-irishealth-2026.2](docs/verification/2026-10-18-irishealth-2026.2/), whose README describes what `/api/atelier` and `/csp/fhir-management/api` answered, and the browser tests [`e2e/live/productions.spec.ts`](e2e/live/productions.spec.ts), [`sql.spec.ts`](e2e/live/sql.spec.ts) and [`fhir.spec.ts`](e2e/live/fhir.spec.ts) passed there on 19 October, their @mutate tests included: a host stopped and started, a table created, written, read and dropped, the FHIR server disabled and enabled, each read back. With `DynamicStatementDML` and `DynamicStatementDDL` on, IRIS wrote that table's `CREATE TABLE`, `INSERT` and `DROP TABLE` to its audit log under the signed-in account. Screenshots of the SQL and FHIR servers screens on that instance, the SQL audit notice included, and the write-up of those runs: [docs/verification/2026-10-19-irishealth-2026.2](docs/verification/2026-10-19-irishealth-2026.2/).
-- **Everywhere else:** `npm run verify:live` runs the same check against your instance ([docs/VERIFICATION.md](docs/VERIFICATION.md)); the answers of real instances are also the second oracle of the mock's contract test.
+- **On IRIS for Health 2026.2** (Build 221U), [docs/COVERAGE.md](https://github.com/MxSalata/aperture/blob/main/docs/COVERAGE.md) accounts for every one of the 273 operations: 139 verified on that instance (every read that had an object to read, and each write with its evidence, undone after its check); a hand-made screen calls 139 as well, a different set with more writes in it, and the online demo answers 173. Every screen of 1.0.1 was walked as an administrator and as an operator, from a browser in another time zone ([evidence](https://github.com/MxSalata/aperture/tree/main/docs/verification)); the Productions, SQL and FHIR servers screens were checked as an administrator (below).
+- **On IRIS Community 2026.2, in CI, on every push:** the `verify-iris` job builds the image (Aperture installed by `zpm "load"` of its `module.xml`, the Embedded Python installer), starts it and runs [`scripts/live-check.mjs`](https://github.com/MxSalata/aperture/blob/main/scripts/live-check.mjs): JWT sign-in and refresh, `/info`, list shapes, the error envelope, a full `202` round trip, the portal served at `/aperture/index.html`, the log reader and a similar-entries query on the wording index. It checks the image with a password set at start and with the demonstration one before publishing it.
+- **Productions, SQL and FHIR, on IRIS for Health 2026.2, 18 and 19 October 2026:** the answers of `/api/interop-editors` are recorded in [docs/verification/2026-10-18-irishealth-2026.2](https://github.com/MxSalata/aperture/tree/main/docs/verification/2026-10-18-irishealth-2026.2), whose README describes what `/api/atelier` and `/csp/fhir-management/api` answered, and the browser tests [`e2e/live/productions.spec.ts`](https://github.com/MxSalata/aperture/blob/main/e2e/live/productions.spec.ts), [`sql.spec.ts`](https://github.com/MxSalata/aperture/blob/main/e2e/live/sql.spec.ts) and [`fhir.spec.ts`](https://github.com/MxSalata/aperture/blob/main/e2e/live/fhir.spec.ts) passed there on 19 October, their @mutate tests included: a host stopped and started, a table created, written, read and dropped, the FHIR server disabled and enabled, each read back. With `DynamicStatementDML` and `DynamicStatementDDL` on, IRIS wrote that table's `CREATE TABLE`, `INSERT` and `DROP TABLE` to its audit log under the signed-in account. Screenshots of the SQL and FHIR servers screens on that instance, the SQL audit notice included, and the write-up of those runs: [docs/verification/2026-10-19-irishealth-2026.2](https://github.com/MxSalata/aperture/tree/main/docs/verification/2026-10-19-irishealth-2026.2).
+- **Everywhere else:** `npm run verify:live` runs the same check against your instance ([docs/VERIFICATION.md](https://github.com/MxSalata/aperture/blob/main/docs/VERIFICATION.md)); the answers of real instances are also the second oracle of the mock's contract test.
 
 ## What it does not do yet
 
@@ -368,25 +376,25 @@ Two ideas with the "Community Opportunity" status on the [InterSystems Ideas Por
 
 ## Spec findings
 
-Implementing the whole specification against real instances turned up 20 places where it and IRIS 2026.2 disagree: fields with another name or type, a row limit that returns half of what was asked, an operation served at another path, a finished task whose second read raises an alert on the instance. Each is in [docs/SPEC_FINDINGS.md](docs/SPEC_FINDINGS.md) with its evidence, and Aperture handles all of them. They are also published, with the evidence, as [20 places where the SysAdmin API specification and IRIS disagree](https://community.intersystems.com/post/20-places-where-sysadmin-api-specification-and-iris-disagree) on the Developer Community.
+Implementing the whole specification against real instances turned up 20 places where it and IRIS 2026.2 disagree: fields with another name or type, a row limit that returns half of what was asked, an operation served at another path, a finished task whose second read raises an alert on the instance. Each is in [docs/SPEC_FINDINGS.md](https://github.com/MxSalata/aperture/blob/main/docs/SPEC_FINDINGS.md) with its evidence, and Aperture handles all of them. They are also published, with the evidence, as [20 places where the SysAdmin API specification and IRIS disagree](https://community.intersystems.com/post/20-places-where-sysadmin-api-specification-and-iris-disagree) on the Developer Community.
 
 ## Documentation
 
 | File | Purpose |
 | --- | --- |
-| [docs/FEATURES.md](docs/FEATURES.md) | every screen, area by area, and where it lives in the code |
-| [docs/SPEC_FINDINGS.md](docs/SPEC_FINDINGS.md) | the 20 places where the specification and IRIS 2026.2 disagree, with their evidence |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the layers fit: typed client, auth, async jobs, privileges, mock, deployment |
-| [docs/COVERAGE.md](docs/COVERAGE.md) | all 273 operations: the screen that calls each, what a real IRIS for Health instance answered (139 verified), and what the demo answers |
-| [docs/VERIFICATION.md](docs/VERIFICATION.md) | the conformance check against a real instance, and how to run it against yours |
-| [docs/verification/](docs/verification/) | recorded answers of real IRIS 2026.2 instances, one folder per run, the evidence for the spec findings and for the production, SQL and FHIR screens |
-| [e2e/live/](e2e/live/) | browser tests of the screens against a real instance (`npm run test:live`) |
-| [CHANGELOG.md](CHANGELOG.md) | what changed, and why |
+| [docs/FEATURES.md](https://github.com/MxSalata/aperture/blob/main/docs/FEATURES.md) | every screen, area by area, and where it lives in the code |
+| [docs/SPEC_FINDINGS.md](https://github.com/MxSalata/aperture/blob/main/docs/SPEC_FINDINGS.md) | the 20 places where the specification and IRIS 2026.2 disagree, with their evidence |
+| [docs/ARCHITECTURE.md](https://github.com/MxSalata/aperture/blob/main/docs/ARCHITECTURE.md) | how the layers fit: typed client, auth, async jobs, privileges, mock, deployment |
+| [docs/COVERAGE.md](https://github.com/MxSalata/aperture/blob/main/docs/COVERAGE.md) | all 273 operations: the screen that calls each, what a real IRIS for Health instance answered (139 verified), and what the demo answers |
+| [docs/VERIFICATION.md](https://github.com/MxSalata/aperture/blob/main/docs/VERIFICATION.md) | the conformance check against a real instance, and how to run it against yours |
+| [docs/verification/](https://github.com/MxSalata/aperture/tree/main/docs/verification) | recorded answers of real IRIS 2026.2 instances, one folder per run, the evidence for the spec findings and for the production, SQL and FHIR screens |
+| [e2e/live/](https://github.com/MxSalata/aperture/tree/main/e2e/live) | browser tests of the screens against a real instance (`npm run test:live`) |
+| [CHANGELOG.md](https://github.com/MxSalata/aperture/blob/main/CHANGELOG.md) | what changed, and why |
 
 ## Tech stack
 
-React 19 · TypeScript 5.9 · Vite 7 · Mantine 8 (+ charts, spotlight, notifications, modals) · TanStack Query 5 · TanStack Table 9 · React Router 7 · zustand · openapi-typescript / openapi-fetch · Mock Service Worker 2 · Vitest 4 · Playwright · nginx · IPM · ObjectScript (`%CSP.REST`, `%Persistent`) · Embedded Python (installer, log reader, wording index) · IRIS's Atelier, Interoperability and FHIR Server Management APIs · IRIS Vector Search (`%Library.Vector`, `%SQL.Index.HNSW`, `VECTOR_COSINE`)
+React 19 · TypeScript 5.9 · Vite 7 · Mantine 8 (+ charts, spotlight, notifications, modals) · TanStack Query 5 · TanStack Table 9 · React Router 7 · zustand · openapi-typescript / openapi-fetch · Mock Service Worker 2 · Vitest 5 · Playwright · nginx · IPM · ObjectScript (`%CSP.REST`, `%Persistent`) · Embedded Python (installer, log reader, wording index) · IRIS's Atelier, Interoperability and FHIR Server Management APIs · IRIS Vector Search (`%Library.Vector`, `%SQL.Index.HNSW`, `VECTOR_COSINE`)
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](https://github.com/MxSalata/aperture/blob/main/LICENSE).
