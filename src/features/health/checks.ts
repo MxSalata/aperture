@@ -261,7 +261,6 @@ export interface DatabaseFacts {
   directory: string;
   mounted?: boolean;
   readOnly?: boolean;
-  mountAtStartup?: boolean;
   /** MB */
   sizeMB?: number;
   /** MB, or "Unlimited" / 0 for no limit. */
@@ -300,19 +299,6 @@ export function checkDatabases(dbs: DatabaseFacts[], read: number): Finding[] {
           'Writes to it fail with <PROTECT>. IRIS mounts a database read-only when its file is on read-only media or was marked so; only its library databases are read-only by design.',
           'If this is not intended, check the file’s permissions and the mount options, then mount it read-write.',
           { source: src, read, fields: [...base, f('ReadOnly', db.readOnly)] },
-          link,
-        ),
-      );
-    if (db.mountAtStartup === false)
-      out.push(
-        finding(
-          'databases',
-          `${db.name}:startup`,
-          'warning',
-          `${db.name} is not mounted at startup`,
-          'After a restart the database stays dismounted until someone mounts it; anything mapped to it fails until then.',
-          'Switch "Mount at startup" on in the database’s configuration, unless the database is meant to be mounted by hand.',
-          { source: src, read, fields: [...base, f('MountAtStartup', db.mountAtStartup)] },
           link,
         ),
       );
@@ -827,10 +813,11 @@ export function checkSystemMonitor(d: DashboardFacts | undefined, read: number):
     finding(
       'system-monitor',
       'stopped',
-      'warning',
-      'The system monitor is not running',
-      'Without it IRIS raises no alerts for disk, journal, licence or write-daemon trouble, and the Host monitor reads stale sensors.',
-      'Start it: in the terminal, in %SYS, ^%SYSMONMGR (or restart the instance).',
+      // Advice: IRIS 2026.2 answers false while ^%SYSMONMGR says that the monitor and its sensors run.
+      'advice',
+      'IRIS reports the system monitor as not running',
+      'IRIS 2026.2 can report this while the monitor runs. When it really is stopped, IRIS raises no alerts for disk, journal, licence or write-daemon trouble.',
+      'See for certain in the terminal, in %SYS: ^%SYSMONMGR, option 4. Option 1 starts it.',
       {
         source: 'GET /v2/monitor/dashboard/main',
         read,

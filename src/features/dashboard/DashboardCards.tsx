@@ -51,8 +51,8 @@ export function SystemHealthCard({ d }: { d: MainStats | undefined }) {
         })}
         <Group justify="space-between">
           <Text size="sm">System monitor</Text>
-          <Badge size="sm" variant="light" color={d?.Status?.SystemMonitor ? 'teal' : 'red'}>
-            {d?.Status?.SystemMonitor ? 'Running' : 'Stopped'}
+          <Badge size="sm" variant="light" color={d?.Status?.SystemMonitor ? 'teal' : 'yellow'}>
+            {d?.Status?.SystemMonitor ? 'Running' : 'Reported stopped'}
           </Badge>
         </Group>
         <Group justify="space-between">

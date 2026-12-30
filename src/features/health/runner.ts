@@ -163,7 +163,6 @@ export async function runHealthCheck(ctx: RunContext): Promise<HealthReport> {
           directory: r.Directory ?? '',
           mounted: (r.local as { Mounted?: boolean } | undefined)?.Mounted,
           readOnly: (r.local as { ReadOnly?: boolean } | undefined)?.ReadOnly,
-          mountAtStartup: r.MountAtStartup,
           sizeMB: r.SizeMB,
           maxSize: r.MaxSize,
         })),

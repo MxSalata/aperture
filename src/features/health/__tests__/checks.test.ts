@@ -54,17 +54,16 @@ describe('health checks', () => {
     expect(findings[0].evidence.fields.find((f) => f.label === 'Databases')?.value).toBe('CLINICAL, INTEROP');
   });
 
-  it('databases: not mounted, read-only (except the libraries), not at startup, near the maximum', () => {
+  it('databases: not mounted, read-only (except the libraries), near the maximum', () => {
     const findings = checkDatabases(
       [
-        { name: 'USER', directory: '/mgr/user/', mounted: false, mountAtStartup: true },
+        { name: 'USER', directory: '/mgr/user/', mounted: false },
         { name: 'ENSLIB', directory: '/mgr/enslib/', mounted: true, readOnly: true },
         {
           name: 'APP',
           directory: '/mgr/app/',
           mounted: true,
           readOnly: true,
-          mountAtStartup: false,
           sizeMB: 950,
           maxSize: '1000',
         },
@@ -76,17 +75,10 @@ describe('health checks', () => {
     expect(findings.map((f) => f.id)).toEqual([
       'databases:USER:mounted',
       'databases:APP:read-only',
-      'databases:APP:startup',
       'databases:APP:size',
       'databases:FULL:size',
     ]);
-    expect(findings.map((f) => f.severity)).toEqual([
-      'critical',
-      'warning',
-      'warning',
-      'warning',
-      'critical',
-    ]);
+    expect(findings.map((f) => f.severity)).toEqual(['critical', 'warning', 'warning', 'critical']);
     expect(findings[0].link?.to).toBe('/databases/detail?dir=%2Fmgr%2Fuser%2F&name=USER');
   });
 
@@ -270,7 +262,7 @@ describe('health checks', () => {
       ['warning', '/tasks/7'],
       ['advice', '/tasks/8'],
     ]);
-    expect(checkSystemMonitor({ Status: { SystemMonitor: false } }, READ)[0].severity).toBe('warning');
+    expect(checkSystemMonitor({ Status: { SystemMonitor: false } }, READ)[0].severity).toBe('advice');
     expect(checkSystemMonitor({ Status: { SystemMonitor: true } }, READ)).toEqual([]);
     expect(checkAlerts({ Alerts: { SeriousAlerts: '2' } }, READ)[0].title).toBe(
       '2 serious alerts in alerts.log',
