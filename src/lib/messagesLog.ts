@@ -27,8 +27,9 @@ export interface LogEntry {
   offset: number | null;
 }
 
+/** Up to the line feed the reader splits at: a lone CR or a U+2028 inside a message ends nothing. */
 const STAMPED =
-  /^(\d{2})\/(\d{2})\/(\d{2})-(\d{2}):(\d{2}):(\d{2})(?::(\d{1,3}))?\s+\((\d+)\)\s+([0-3])\s+(?:\[([^\]]+)\]\s*)?(.*)$/;
+  /^(\d{2})\/(\d{2})\/(\d{2})-(\d{2}):(\d{2}):(\d{2})(?::(\d{1,3}))?\s+\((\d+)\)\s+([0-3])\s+(?:\[([^\]]+)\]\s*)?([^\n]*)$/;
 
 export const SEVERITY_LABEL: Record<LogSeverity, string> = {
   0: 'info',

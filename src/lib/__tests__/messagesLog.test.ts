@@ -28,6 +28,18 @@ describe('messages.log lines', () => {
     expect(e?.message).toMatch(/^Write daemon/);
   });
 
+  it('reads a line whole when its message holds a line break other than the line feed', () => {
+    for (const mark of ['\r', '\u2028', '\u2029', '\u0085']) {
+      const line = `09/24/26-21:15:01:002 (1200) 2 [Generic.Event] Disk full${mark}on /data`;
+      const entries = parseLogLines(['09/24/26-21:15:00:001 (1200) 0 [Generic.Event] Starting IRIS', line]);
+      expect(entries).toHaveLength(2);
+      expect(entries[1]).toMatchObject({ severity: 2, message: `Disk full${mark}on /data`, raw: line });
+    }
+    const started = performance.now();
+    parseLogLine(`09/24/26-21:15:01:002 (1200) 2${' '.repeat(100_000)}x\ry`);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('attaches banner and continuation lines to the entry before them, and keeps a leading one', () => {
     const entries = parseLogLines([
       '*** Recovery started at Thu Sep 24 21:14:58 2026',
