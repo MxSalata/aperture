@@ -114,4 +114,35 @@ describe('sessionFetch', () => {
     expect(e).toBeInstanceOf(ApiError);
     expect((e as ApiError).summary).toMatch(/did not answer in JSON/);
   });
+
+  // IRIS 2026.3, 30 December 2026: a host stopped, then started.
+  const line = (time: string, text: string) => `\r\n05:37:37.${time}:Ens.Director: ${text}`;
+  const updating = "Production 'Aperture.Lab.Production' updating... (UpdateTimeout:10s, Force flag:0)";
+  const stopped = "ConfigItem 'Lab.Slow' (Aperture.Lab.SlowOperation) stopped in job 962";
+  const updated = "Production 'Aperture.Lab.Production' updated.";
+  const answering = (body: string, status = 200) =>
+    server.use(http.post('*/api/interop-editors/state', () => new HttpResponse(body, { status })));
+  const change = () => sessionFetch('/api/interop-editors/state', { method: 'POST' });
+
+  it.each([
+    ['stop', line('155', updating) + line('158', stopped) + line('158', updated)],
+    ['start', line('183', updating) + line('188', updated)],
+  ])('reads the JSON behind the lines of Ens.Director: %s', async (_, lines) => {
+    await signIn();
+    answering(`${lines}{"Success":1}`);
+    await expect(change()).resolves.toEqual({ Success: 1 });
+    answering(`${lines}{"summary":"Item Lab.Slow is not running.","errors":[]}`, 400);
+    await expect(change()).rejects.toThrow('Item Lab.Slow is not running.');
+  });
+
+  it.each([
+    ['a page of its own', '<!doctype html><html><body>Sign in</body></html>'],
+    ['a page that ends in the same JSON', '<!doctype html><p>05:37:37.155:Ens.Director: x</p>{"Success":1}'],
+    ['other lines before the JSON', '\r\n05:37:37.155 proxy: retried\r\n{"Success":1}'],
+    ['the lines without an answer', line('155', updating) + line('158', updated)],
+  ])('still says that a write did not reach IRIS when a proxy answers: %s', async (_, body) => {
+    await signIn();
+    answering(body);
+    await expect(change()).rejects.toThrow(/did not answer in JSON, so it did not reach IRIS/);
+  });
 });

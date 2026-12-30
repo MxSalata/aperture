@@ -42,6 +42,12 @@ export interface SessionFetchInit {
   read?: boolean;
 }
 
+/**
+ * What `Ens.Director` writes about its work. IRIS 2026.3 sends these lines in front of the JSON when a host is
+ * stopped or started (30 December 2026): `\r\n05:37:37.183:Ens.Director: Production 'X' updated.{"Success":1}`.
+ */
+const DIRECTOR_LINES = /^(?:\r?\n\d\d:\d\d:\d\d\.\d{3}:Ens\.Director: [^\r\n]*?)+(?=\{"[^\r\n]*$)/;
+
 function headersFor(auth: string | null, hasBody: boolean): Record<string, string> {
   const h: Record<string, string> = { Accept: 'application/json' };
   if (auth) h.Authorization = auth;
@@ -97,7 +103,7 @@ export async function sessionFetch<T>(path: string, init: SessionFetchInit = {})
     });
   }
 
-  const raw = await signIn.wait(res.text());
+  const raw = (await signIn.wait(res.text())).replace(DIRECTOR_LINES, '');
   signIn.check();
   const clean = init.clean ?? ((answer) => answer);
   let text = raw;
