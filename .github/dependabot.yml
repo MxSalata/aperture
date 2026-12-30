@@ -42,6 +42,6 @@ updates:
       interval: monthly
     ignore:
       # The build stage stays on a Node LTS line (package.json: engines.node >= 22). A new major
-      # is a deliberate move, and CI does not build this image (verify-iris builds the IRIS one).
+      # is a deliberate move.
       - dependency-name: node
         update-types: ['version-update:semver-major']

@@ -5,7 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+# Without the type check of `npm run build`, which CI does: it covers the tests, and they read evidence in docs/ that
+# stays out of this image's context (.dockerignore).
+RUN npx vite build
 
 # ---- runtime: nginx serves the SPA and proxies /api/admin to IRIS ------------
 # nginx 1.31

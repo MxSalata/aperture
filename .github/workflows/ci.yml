@@ -72,6 +72,9 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report
+      # Nothing publishes this image; people build it from the sources with docker-compose.build.yml.
+      - name: The portal's own image (nginx in front of an IRIS) builds
+        run: docker build -q -f docker/Dockerfile .
       - name: Build the online demo (in-browser mock, hash router)
         run: npm run build:demo
       # Every run keeps the demo build as a plain artifact (download, unzip, serve with any static
