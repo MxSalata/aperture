@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.7.6 - Secrets inside longer settings, and easier first steps (30 December 2026)
+
+**Productions**
+
+- **A password inside a longer setting is hidden too.** `ExtraHeaders`, `ProducerConfig`, `ConsumerConfig`,
+  `ConnectionAttributes` and an address such as `https://user:password@host` showed their password, token or key in clear on a
+  host's Settings tab and in its CSV export, because the setting's name does not say that it holds one. Only the secret is
+  hidden; the rest of the text stays, and the tab says how many it hid. A JSON text in which something is hidden is shown in
+  one line. A secret under a name Aperture does not know as one is still shown.
+
+**First steps**
+
+- **Docker Compose from Open Exchange's page:** the command to fetch `docker-compose.yml` was broken there (404), because that
+  site replaces the names of files the README links to. The README's links are whole addresses now.
+- **From the sources:** `docker compose -f docker-compose.build.yml up --build` stopped with a type error since 1.7.0. It
+  builds again, and CI builds that image from now on.
+- **Health check:** it warned that `USER` and `ENSLIB` are not mounted at startup, which IRIS does by itself (the setting counts
+  on cluster systems only), and that the system monitor is not running, which IRIS 2026.2 reports also while it runs. The
+  first is gone; the second is advice and says where to look, and the dashboard says "Reported stopped".
+- **A new container** no longer has a serious alert, "System appears to have failed over from node ...", left by the machine
+  that built the image.
+- **Sign-in page:** the accounts listed under the form are called the demo's, and when a password is refused the page says
+  that a new IRIS wants its default password changed first, and where. The escalation role is explained in words.
+- **README:** what IPM needs and where to type the command, how to remove Aperture, and that the single container goes before
+  Docker Compose is tried.
+- **Similar entries** said "0 entries indexed" under the matches right after it had built the index.
+
+**Demo**
+
+- SQL runs in the namespace `%SYS`.
+
+**Dependencies**
+
+- nginx 1.31.6 to 1.31.11 in the portal's own image (`docker/Dockerfile`), with the security fixes since; its build stage uses Node 22.24.0.
+- @tanstack/react-table 8.21.3 to 9.3.1, and jsdom 26.1.0 to 30.1.3 for the unit tests, which now need Node 22.22.2 or later.
+- Bump the minor-and-patch group with 11 updates: @tabler/icons-react 3.53.0 to 3.62.0, @tanstack/react-query 5.108.4 to 5.108.9, zustand 5.1.0 to 5.1.1, @playwright/test 1.65.1 to 1.66.1, @testing-library/user-event 14.6.13 to 14.6.15, @types/react 19.3.3 to 19.3.4, eslint 10.16.0 to 10.17.0, globals 17.14.0 to 17.15.1, postcss 8.5.34 to 8.5.35, prettier 3.10.1 to 3.10.3, typescript-eslint 8.74.0 to 8.77.0.
+
 ## 1.7.5 - A sign-out ends everything, and safer exports (28 December 2026)
 
 **A sign-out cuts off all that the session started**

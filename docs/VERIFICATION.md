@@ -178,6 +178,18 @@ On throwaway containers of 2026.2, in
   describes, sent `/iris-b/api/admin/..%2F..%2F..%2Firis-a/api/admin/x` to instance A, with the user name and password
   for B. No such export of 1.7.5 reached A.
 
+## Secrets in longer settings, and a first start, 30 December 2026
+
+On throwaway containers of 2026.2, in
+[`2026-12-30-iris-community-2026.2/`](verification/2026-12-30-iris-community-2026.2/). What it showed:
+
+- **IRIS returns every setting of a production's host in clear,** also those whose name does not say that they hold a
+  secret: HTTP headers, Kafka's configuration as JSON, connection attributes and addresses. Aperture hides the secret
+  inside them and leaves the rest of the text.
+- **All 154 recorded writes and all 18 form steps still pass,** with the table library of this release.
+- **The container's first start raises no alert any more,** and an update from 1.7.5 by IPM keeps roles and the wording
+  index.
+
 ## Known differences between spec and instances
 
 See `src/lib/quirks.ts`; each entry names its source. Items marked as coming from another
