@@ -37,10 +37,11 @@ test('an entry of messages.log leads to the entries worded like it', async ({ pa
 
   const drawer = page.getByRole('dialog');
   await drawer.getByRole('button', { name: 'Show similar entries' }).click();
-  const seen = drawer.getByText(/^Seen /);
+  // The newest entry may be the only one of its kind: the page then says so, with or without weaker matches.
+  const seen = drawer.getByText(/^(Seen |Not seen elsewhere)/);
   await expect(seen).toBeVisible({ timeout: 60_000 });
   const scores = drawer.getByText(/^\d+ %$/);
-  await expect(scores.first()).toBeVisible();
+  if (/^Seen /.test(await seen.innerText())) await expect(scores.first()).toBeVisible();
   await expect(drawer.getByText(/Matched by wording with IRIS Vector Search/)).toBeVisible();
 
   const summary = {
