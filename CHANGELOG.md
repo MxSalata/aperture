@@ -1,14 +1,28 @@
 # Changelog
 
-## 1.7.6 - Secrets inside longer settings, and easier first steps (30 December 2026)
+## 1.7.6 - Secrets in productions stay hidden, and easier first steps (30 December 2026)
 
 **Productions**
 
-- **A password inside a longer setting is hidden too.** `ExtraHeaders`, `ProducerConfig`, `ConsumerConfig`,
-  `ConnectionAttributes` and an address such as `https://user:password@host` showed their password, token or key in clear on a
-  host's Settings tab and in its CSV export, because the setting's name does not say that it holds one. Only the secret is
-  hidden; the rest of the text stays, and the tab says how many it hid. A JSON text in which something is hidden is shown in
-  one line. A secret under a name Aperture does not know as one is still shown.
+- **Secrets no longer show in what IRIS says about a production.** A password, token or key stood in clear when it was part of
+  a longer setting, such as `ExtraHeaders`, `ProducerConfig`, `ConsumerConfig`, `ConnectionAttributes`, a command line or an
+  address like `https://user:password@host`, because the setting's name does not say that it holds one. IRIS also repeats such an
+  address in its error texts, so a host's event log and the last error in the list of hosts showed it as well, and so did the CSV
+  files of all three. Now everything IRIS answers about productions passes one filter before the page shows, exports or records
+  it: settings, event logs, comments and error messages.
+- Only the secret is hidden; the rest of the text stays, and the page says how many it hid. Where nothing says for certain where a
+  secret ends, Aperture hides the rest of that text with it and says so there. A secret under a name Aperture does not know as
+  one, or under none, is still shown, and the _Logs_, _SQL_ and _Audit_ screens show what IRIS holds as it is.
+- CSV files of settings, event logs or hosts exported with an older version may hold a secret in clear.
+
+**Health check**
+
+- **It reports a database that is dismounted, or read-only without being one of IRIS's libraries.** It looked for this in two
+  fields that IRIS's list of databases does not have, so on a real IRIS it never found one; only the demo's did.
+- It no longer warns that `USER` and `ENSLIB` are not mounted at startup: IRIS mounts them by itself, and the setting counts on
+  cluster systems only.
+- That the system monitor is not running is advice now, not a warning, since IRIS 2026.2 and 2026.3 report this also while it
+  runs. It says where to look for certain, and the dashboard says "Reported stopped".
 
 **First steps**
 
@@ -16,11 +30,9 @@
   site replaces the names of files the README links to. The README's links are whole addresses now.
 - **From the sources:** `docker compose -f docker-compose.build.yml up --build` stopped with a type error since 1.7.0. It
   builds again, and CI builds that image from now on.
-- **Health check:** it warned that `USER` and `ENSLIB` are not mounted at startup, which IRIS does by itself (the setting counts
-  on cluster systems only), and that the system monitor is not running, which IRIS 2026.2 reports also while it runs. The
-  first is gone; the second is advice and says where to look, and the dashboard says "Reported stopped".
-- **A new container** no longer has a serious alert, "System appears to have failed over from node ...", left by the machine
-  that built the image.
+- **The first start of a container** no longer raises a serious alert, "System appears to have failed over from node ...", left by
+  the machine that built the image. A container made anew on data kept from an older one still raises it: there, the machine did
+  change.
 - **Sign-in page:** the accounts listed under the form are called the demo's, and when a password is refused the page says
   that a new IRIS wants its default password changed first, and where. The escalation role is explained in words.
 - **README:** what IPM needs and where to type the command, how to remove Aperture, and that the single container goes before

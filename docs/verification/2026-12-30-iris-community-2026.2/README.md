@@ -20,22 +20,42 @@ Run for release 1.7.6 on throwaway containers of the image built from it, on
 The forms and the other browser checks ran with the development server in front of IRIS, the rest by script. IRIS for
 Health, a production with real hosts on this build, and IRIS 2026.3 were not tried this time.
 
-## Secrets inside a production's settings
+## Secrets in what IRIS says about a production
 
-`/api/interop-editors` was asked for the hosts of a production made for this, with invented passwords in the settings
-that take free text. IRIS returned them in clear, in these forms:
+`/api/interop-editors` was asked about a production made for this, with invented passwords in the settings that take free
+text, in a comment and in the production's own description, and with an SQL operation that fails. IRIS returned them all in
+clear, in these forms:
 
-| Setting | How IRIS holds it |
+| Where | How IRIS holds it |
 | --- | --- |
 | `ExtraHeaders` (`EnsLib.HTTP.OutboundAdapter`) | `Name:value` pairs, separated by commas; a piece without a colon belongs to the pair before it |
 | `ProducerConfig`, `ConsumerConfig` (Kafka) | a JSON text; `sasl.jaas.config` in it holds `password="..."` |
-| `ConnectionAttributes` (SQL) | `user=x;password=y` |
-| `DSN`, `URL` | an address that may hold `password=` or a key |
+| `ConnectionAttributes` (SQL) | `user=x;password=y`, a value with a `;` in quotes or braces |
+| `DSN`, `URL`, `ProxyServer` | an address that may hold `password=`, a key or `user:password@` |
+| the event log of the SQL operation, and so the last error in the list of hosts | `... to work with a JDBC DSN : jdbc:postgresql://db.test:5432/lab?user=probe&password=..., %QuitTask=` |
+| a host's comment, and its copy in the settings; the description of the production | as it was written |
 
-Of the 142 settings of its three hosts, Aperture hides 7 secrets and changes nothing else. None of the default values of
-the 481 settings of IRIS's own hosts changes.
+A browser then went through the page of the release, on the same IRIS, and looked for the invented passwords in the page's
+source and in every file. None was there:
 
-## A new container's first Health check
+- the list of productions; the production with its hosts, comments and last errors, and its CSV file;
+- for each of three hosts, the tabs Event log, Messages, Queue, Connections and Settings, and the CSV file of each table that had
+  rows; a search of the settings for the password finds nothing;
+- the Activity screen and the browser's storage.
+
+Unit tests plant a password in the answer and in the error of each of the 11 requests of this API, and check that the API has
+one way in. 7,680 made-up texts (12 names, 16 kinds of value, 10 kinds of list, `=` and `:`) show nothing of theirs. Of
+39,462 default values of the properties of IRIS's own interoperability classes, a setting whose name does not say that it is a
+secret changes none.
+
+## A database that is not mounted
+
+With one database dismounted and one marked read-only, `GET /v2/database-dirs` answered `"Status":"Dismounted"` and
+`"Status":"Mounted/R"`, without a field `Mounted` or `ReadOnly`; IRIS's libraries are `Mounted/R` too. The Health check of
+the release says "N2LAB is not mounted" (critical) and "N2RO is read-only" (warning), and nothing about the others. That of
+1.7.5 says neither.
+
+## The first start of a container
 
 | | Image of 1.7.5 | Image of 1.7.6 |
 | --- | --- | --- |
