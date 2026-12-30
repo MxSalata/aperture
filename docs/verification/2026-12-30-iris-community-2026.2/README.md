@@ -33,6 +33,9 @@ The last mends touch the pages only. On a new container of 2026.2 built with the
 | `scripts/live-check.mjs --mutate` | 31 of 31 |
 | `e2e/live/sign-out.spec.ts`, `sql.spec.ts`, `similar.spec.ts`, and `walk.spec.ts` as an administrator | passed |
 
+One change came after these runs: which part of an address with a port is hidden, and which numbers. It was tried in unit
+tests and on the demo only.
+
 Not repeated: the forms, the contract, the productions, IRIS 2026.3 and IRIS for Health. That a link cannot lead a request out
 of its API is shown on the demo and in unit tests, not with a second instance behind nginx.
 
