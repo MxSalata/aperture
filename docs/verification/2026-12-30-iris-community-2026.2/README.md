@@ -33,11 +33,26 @@ The last mends touch the pages only. On a new container of 2026.2 built with the
 | `scripts/live-check.mjs --mutate` | 31 of 31 |
 | `e2e/live/sign-out.spec.ts`, `sql.spec.ts`, `similar.spec.ts`, and `walk.spec.ts` as an administrator | passed |
 
-One change came after these runs: which part of an address with a port is hidden, and which numbers. It was tried in unit
-tests and on the demo only.
+One change came after these runs: which part of an address with a port is hidden, and which numbers. With it in, on new
+containers of IRIS for Health:
 
-Not repeated: the forms, the contract, the productions, IRIS 2026.3 and IRIS for Health. That a link cannot lead a request out
-of its API is shown on the demo and in unit tests, not with a second instance behind nginx.
+| What | 2026.2 | 2026.3 |
+| --- | --- | --- |
+| A production with four hosts and ten invented passwords: the page, the event logs, the settings, the CSV files | 38 looks, none found | 38 looks, none found |
+| Productions, with a host stopped and started | 2 of 2 | 2 of 2 |
+| Numbers in the CSV files of the wallet and of an SQL answer | as on the page | not run |
+| Contract check | 154 of 154 | not run |
+| Write forms | 16 of 18 in one run | not run |
+
+Of the two write forms that failed in that run, the TLS form passed alone: the test loads its page twice about 50 seconds after
+the sign-in, and the tab then asks to sign in again, as it did before these mends. The other is the count of all writes, which
+starts anew after a failure.
+
+That a link cannot lead a request out of its API was tried before that change, with two instances behind one nginx and 16 crafted
+links: no request with credentials reached the other instance. Before the mend, between 14 and 29 did.
+
+Not repeated after the last mends: the forms and the contract on 2026.3, the update from 1.7.5, and the
+container's start.
 
 ## IRIS 2026.3 and IRIS for Health 2026.2
 
