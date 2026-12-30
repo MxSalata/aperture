@@ -18,9 +18,23 @@ Run for release 1.7.6 on throwaway containers of the image built from it, on
 | Update from 1.7.5 by IPM inside its container | a role and 447 indexed log entries are kept |
 | Removal as the README describes it | the page, the classes and the wording index are gone |
 
-The checks of the pages, the forms and the API ran on the last state of the release. Those of the container, the contract,
-the update and the removal ran before its last changes, which touch only the pages. The forms and the other browser checks ran with the development server in front of IRIS, the rest by script. IRIS for
-Health, a production with real hosts on this build, and IRIS 2026.3 were not tried this time.
+The checks of the pages, the forms and the API ran on the last state of the release. Those of nginx, the container, the
+contract, the update and the removal ran before its last changes, which touch only the pages. The forms and the other
+browser checks ran with the development server in front of IRIS, the rest by script. A production with real hosts was not tried
+this time.
+
+## IRIS 2026.3 and IRIS for Health 2026.2
+
+| | IRIS 2026.3 (`iris-community:latest-cd`, 30 December) | IRIS for Health 2026.2 |
+| --- | --- | --- |
+| State of the release | the last state of the pages | before their last three mends |
+| `scripts/live-check.mjs --mutate` | 28 of 28; one more skipped itself, finding no task to suspend | 31 of 31 |
+| `productions.spec.ts` with `scripts/live/lab.mjs` | 2 of 2 | 2 of 2 on the second run: in the first the production had only just started |
+| `similar`, `sql`, `walk` as an administrator | passed | passed |
+| A dismounted and a read-only database | both reported | both reported |
+
+On 2026.3 a host that is stopped or started answers with lines of `Ens.Director` before the JSON (`docs/SPEC_FINDINGS.md`).
+Until the last mends the page said there that the request did not reach IRIS, although the host had stopped.
 
 ## Secrets in what IRIS says about a production
 
@@ -37,6 +51,19 @@ clear, in these forms:
 | the event log of the SQL operation, and so the last error in the list of hosts | `... to work with a JDBC DSN : jdbc:postgresql://db.test:5432/lab?user=probe&password=..., %QuitTask=` |
 | a host's comment, and its copy in the settings; the description of the production | as it was written |
 
+A host that cannot connect says why after its address. Seen on both versions, with a production of three SQL hosts:
+
+```
+ERROR <Ens>ErrOutConnectFailed: ODBC Connect failed for 'Driver=X;Server=db.test;Uid=u;Pwd=...' / '' with error ERROR #6022:
+Gateway failed: DSN SQLConnect, with timeout of 15 failed:   SQLState: (00000) NativeError: [0] Message: [iODBC][Driver
+Manager]X: cannot open shared object file: No such file or directory
+```
+
+The page and the CSV files show the reason and not the password, also for a password that itself holds
+`' / '' with error `, which IRIS repeats as it is. The form for a named connection, `'name' (address) / 'credentials'`, and the
+sentence for an exception were taken from the source of `EnsLib.SQL.Common`, not seen. Of 14,112 made-up
+texts none shows anything of its password, and the 10,080 of them that give a reason in one of these sentences all keep it.
+
 A browser then went through the page of the release, on the same IRIS, and looked for the invented passwords in the page's
 source and in every file, 25 looks in all. None was there; the same walk on the image of 1.7.5 found one in 13 of the 25:
 
@@ -44,6 +71,9 @@ source and in every file, 25 looks in all. None was there; the same walk on the 
 - for each of three hosts, the tabs Event log, Messages, Queue, Connections and Settings, and the CSV file of each table that had
   rows; a search of the settings for the password finds nothing;
 - the Activity screen and the browser's storage.
+
+After the last mends the walk was repeated on 2026.2, where one CSV file less had rows (24 looks), and the page of the three SQL
+hosts was looked at on 2026.2 and 2026.3 (11 looks each). None showed a password.
 
 Unit tests plant a password in the answer and in the error of each of the 11 requests of this API, and check that the API has
 one way in. 7,680 made-up texts (12 names, 16 kinds of value, 10 kinds of list, `=` and `:`) show nothing of theirs.
@@ -55,7 +85,10 @@ own name says that it is a secret.
 With one database dismounted and one marked read-only, `GET /v2/database-dirs` answered `"Status":"Dismounted"` and
 `"Status":"Mounted/R"`, without a field `Mounted` or `ReadOnly`; IRIS's libraries are `Mounted/R` too. The Health check of
 the release says "N2LAB is not mounted" (critical) and "N2RO is read-only" (warning), and nothing about the others. That of
-1.7.5 says neither.
+1.7.5 says neither. A third database, on another server but with the path of the dismounted one, is not taken for it.
+
+A mirror could not be made: IRIS answers "ERROR #2099: Mirroring is unavailable for current license". That a mirrored
+database may be read-only rests on the specification (`Mirrored` in the list) and on unit tests.
 
 ## The first start of a container
 

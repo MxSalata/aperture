@@ -180,7 +180,7 @@ On throwaway containers of 2026.2, in
 
 ## Secrets in productions, databases that are not mounted, and a first start, 30 December 2026
 
-On throwaway containers of 2026.2, in
+On throwaway containers of 2026.2, and of 2026.3 for what the last mends touch, in
 [`2026-12-30-iris-community-2026.2/`](verification/2026-12-30-iris-community-2026.2/). What it showed:
 
 - **IRIS returns every setting of a production in clear,** also those whose name does not say that they hold a secret: HTTP
@@ -188,6 +188,7 @@ On throwaway containers of 2026.2, in
   the event log. Aperture takes the secret out of every answer about productions before any screen, file or message gets it.
 - **IRIS's list of databases says only in `Status` that one is dismounted or read-only.** The Health check reads that now;
   before, it reported neither on a real IRIS.
+- **On 2026.3 the answer to stopping or starting a host is not JSON alone.** The page reads it, and says what became of the host.
 - **All 154 recorded writes and all 18 form steps still pass,** with the table library of this release.
 - **The container's first start raises no alert any more,** and an update from 1.7.5 by IPM keeps roles and the wording
   index.
