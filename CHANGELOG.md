@@ -29,6 +29,18 @@
 - That the system monitor is not running is advice now, not a warning, since IRIS 2026.2 and 2026.3 report this also while it
   runs. It says where to look for certain, and the dashboard says "Reported stopped".
 
+**Security**
+
+- **A crafted link cannot lead a request out of its API.** A name in a link, such as a production's, could hold `..` beside an
+  encoded slash. Where several instances stand behind one proxy, opening such a link sent the session's token or password to
+  another of them. Now nothing is sent, and the page says why. This holds for productions, FHIR servers, SQL, the logs, the
+  descriptions of REST services and the SysAdmin API; in requests exported for other tools, `..` before a `?` or `#` goes too.
+- Numbers inside a secret object, such as a PIN in a wallet secret, are hidden like texts, and so is the text of a license key
+  file.
+- In a CSV file, a text that begins with a negative number and goes on as a formula after a line break gets its apostrophe.
+- A line of `messages.log` with a carriage return or a Unicode line separator inside keeps its severity. It was added to the
+  entry before it, where the Health check did not see it.
+
 **First steps**
 
 - **Docker Compose from Open Exchange's page:** the command to fetch `docker-compose.yml` was broken there (404), because that

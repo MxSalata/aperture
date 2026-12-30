@@ -280,7 +280,9 @@ the instance, so its text is taken as text: exactly one slash leads a path (`@ot
 base URL would send the password elsewhere), a segment with `..` in it is dropped, in any encoding (it
 would lead to another instance behind the same proxy, and nginx decodes `..%2F` first; `curl` gets `-g`,
 or it would make `..` of `{..}` itself), white space and control characters are encoded, and a comment
-stays on its line. `{{` is encoded wherever a description brings it, because the other tools fill in what
+stays on its line. The requests Aperture sends itself keep the same rule (`lib/leadsOut.ts`, `instanceUrl`): the
+names in their paths come from links and from the instance, and `encodeURIComponent` leaves dots alone, so a path
+that leads out of its API is refused before the session's credentials are added, and the page says so. `{{` is encoded wherever a description brings it, because the other tools fill in what
 they find there: `{{password}}`, or with `{{$processEnv HOME}}` a variable of the computer. The user name
 comes from the instance too (`/info`), so it stays on its line and brings no `{{`; in a `.http` file its
 backslashes are doubled, since the REST Client reads `\n` in a variable as a line break. This is Ideas Portal idea DPI-I-813 done in the
@@ -423,7 +425,8 @@ they mean, were recorded on IRIS for Health 2026.2 (`docs/verification/2026-10-1
   A setting named after a secret is hidden whole. In every other text only the secret goes: in `ExtraHeaders` (`Name:value`,
   split at commas as `EnsLib.HTTP.OutboundAdapter` splits it), in JSON such as `ProducerConfig`, with its name/value lists and
   the `password="..."` that Java's login modules keep inside a string, in connection attributes with the quotes and braces
-  ODBC allows, in command lines, and in addresses. Where nothing says for certain where the secret ends, the rest of the
+  ODBC allows, in command lines, and in addresses (a port is no password, unless an `@` comes later in the same address:
+  then it may be one, and is hidden). Where nothing says for certain where the secret ends, the rest of the
   text is hidden with it and says so. One sentence is known as a whole, since its reason stands behind the address: why an SQL
   host cannot connect, as `EnsLib.SQL.Common` says it in English. The page says how many secrets it hides. A secret under a
   name that says nothing of it, under none, or in XML, is not found. The Logs, SQL and Audit screens, and the log entries in the
@@ -603,17 +606,18 @@ writes the whole API or a group as a Postman collection or a `.http` file (§2.7
 
 Three rules sit at the render boundary rather than in individual screens:
 
-- **Secrets never become UI content.** `lib/redact.ts` replaces string values under a secret key
+- **Secrets never become UI content.** `lib/redact.ts` replaces strings and numbers under a secret key
   (`Password`, `ClientSecret`, `PrivateKeyPassword`, `InitialAccessToken`, `KeyValueSecret`, …, and
   what developers call it in a production's settings: `AuthToken`, `AccessKey`, `Pwd`, `ProxyAuthorization`)
   with a placeholder. `JsonViewer` applies it before the text exists (so the clipboard never holds a
   secret, and a badge says how many values were hidden), `objectToItems` applies it to every detail
   page and the Explorer's field view, `DataTable` applies it to CSV export and `reviewChanges`
   to its old → new table. Keys are compared without `_`/`-`, so OAuth/JWT payloads
-  (`access_token`, `refresh_token`, `registration_access_token`) are covered; every string inside
+  (`access_token`, `refresh_token`, `registration_access_token`) are covered; every string and number inside
   an object held under a secret key (`Secret`, `WalletSecretConfig`) is hidden; and in a
   name/value list (process variables, the settings of a production's host) a secret `Name` hides its
-  `Value` and `DefaultValue`, in a CSV export too. Configuration keys that
+  `Value` and `DefaultValue`, in a CSV export too. The text of a license key file is known by its
+  `AuthorizationKey=` line, whatever it stands under. Configuration keys that
   merely mention a secret word (`PasswordNeverExpires`, `PrivateKeyFile`, `AccessTokenInterval`,
   `…_signed_response_alg`) pass through; the rule is unit-tested against the vocabulary of the
   specification and of the 915 settings IRIS for Health 2026.2 has for its own hosts and adapters.
