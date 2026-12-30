@@ -84,9 +84,11 @@ const PEM = /-----BEGIN [\w ]+-----[^-]*-----END [\w ]+-----/y;
  * delimiter. Certain is a value in quotes that a delimiter follows, and else the next pair of the same list:
  * after the delimiter that stands in front of this pair, or the only one that the rest of the text has. IRIS
  * reads ExtraHeaders the same way: it splits at commas, and a piece without a colon belongs to the header
- * before it. In every other case the rest of the text is taken for the secret.
+ * before it. In every other case the rest of the text is taken for the secret, also once `budget`, the
+ * characters that may be read in search of closing quotes and braces, is used up: a text with thousands of open
+ * braces would be read to its end for each.
  */
-function valueEnd(text: string, pair: Pair, later: Map<string, Pair>) {
+function valueEnd(text: string, pair: Pair, later: Map<string, Pair>, budget: { left: number }) {
   const { start, sep, kind } = pair;
   const rest = { end: text.length, certain: false, closed: false };
   const wrapped = text.startsWith('-----BEGIN', start)
@@ -95,9 +97,10 @@ function valueEnd(text: string, pair: Pair, later: Map<string, Pair>) {
       ? QUOTED
       : null;
   if (wrapped && !(sep === '=' && text[start] === '[')) {
-    if (sep === ':' && /[{[]/.test(text[start])) return rest;
+    if ((sep === ':' && /[{[]/.test(text[start])) || budget.left < 0) return rest;
     wrapped.lastIndex = start;
     const end = wrapped.test(text) ? wrapped.lastIndex : 0;
+    budget.left -= (end || text.length) - start;
     return end && /^[,;&\s)\]}]?$/.test(text[end] ?? '') ? { end, certain: true, closed: true } : rest;
   }
   const kinds = [...later.keys()].filter((k) => k[0] === sep && k.length > 1).map((k) => k.slice(1));
@@ -144,9 +147,10 @@ function redactFlags(text: string): string {
 
 /** The secrets of a text that is one list, one command line, one address, or prose around one of these. */
 function redactList(text: string): string {
-  // https://user:password@host, and Oracle's thin driver: user/password@host. A port is no password.
+  // https://user:password@host, and Oracle's thin driver: user/password@host. The user may be an email address.
+  // A port is no password, unless an "@" comes later in the address: then what looks like a port may be one.
   const addresses = text.replace(
-    /(:\/\/[^\s/:@]*:(?!\d+(?:[/?#\s]|$))|:oracle:\w+:[^\s/:@]+\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi,
+    /(:\/\/[^\s/:]*:(?!\d+(?:[/?#](?!\S{0,4000}@)|\s|$))|:oracle:\w+:[^\s/:@][^\s/:]*\/)(?:[^\s/]{1,4000}(?=@)|\S{1,4000}(?=@))/gi,
     (_, before: string) => before + REDACTED,
   );
   const source = redactFlags(addresses);
@@ -156,10 +160,11 @@ function redactList(text: string): string {
   const list = source.slice(0, last);
   const pairs = readPairs(list);
   const later = new Map<string, Pair>();
+  const budget = { left: 1_000_000 };
   const hidden: { start: number; end: number; certain: boolean; closed: boolean }[] = [];
   for (const p of pairs.reverse()) {
     if (isSecretInText(p.name)) {
-      const { end, certain, closed } = valueEnd(list, p, later);
+      const { end, certain, closed } = valueEnd(list, p, later, budget);
       const empty = end <= p.start || (end === p.start + 2 && /^(""|''|\{\})/.test(list.slice(p.start, end)));
       if (!empty) hidden.push({ start: p.start, end, certain, closed });
     }

@@ -35,6 +35,19 @@ describe('redactText: a text that holds secrets among other things', () => {
     ['/v1/items?api_key=hunter3&page=2', `/v1/items?api_key=${REDACTED}&page=2`],
     ['https://probe:hun@ter@lab.test/x', `https://probe:${REDACTED}@lab.test/x`],
     ['https://probe:hun/ter@lab.test/x', `https://probe:${REDACTED}@lab.test/x`],
+    // An email address for a user, and a password that looks like a port at first.
+    ['https://me@corp.test:hunter2@lab.test/x', `https://me@corp.test:${REDACTED}@lab.test/x`],
+    ['https://me@corp.test:2024/abc@lab.test/x', `https://me@corp.test:${REDACTED}@lab.test/x`],
+    ['https://me:2024/abc@lab.test/x', `https://me:${REDACTED}@lab.test/x`],
+    ['https://me:2024?abc@lab.example.com/x', `https://me:${REDACTED}@lab.example.com/x`],
+    ['https://me:2024#abc@lab.example.com/x', `https://me:${REDACTED}@lab.example.com/x`],
+    ['https://me:2024@lab.test/x', `https://me:${REDACTED}@lab.test/x`],
+    [
+      'jdbc:oracle:thin:me@corp.test/hunter2@lab.test:1521/x',
+      `jdbc:oracle:thin:me@corp.test/${REDACTED}@lab.test:1521/x`,
+    ],
+    // In doubt more is hidden: this may be a port and a path, or a password.
+    ['http://lab.test:8080/a@b', `http://lab.test:${REDACTED}@b`],
     ['jdbc:oracle:thin:scott/hunter2@//h:1521/svc', `jdbc:oracle:thin:scott/${REDACTED}@//h:1521/svc`],
     ['options=password=hunter2', `options=password=${REDACTED}`],
     // Command lines.
@@ -180,7 +193,6 @@ describe('redactText: a text that holds secrets among other things', () => {
       '{not json',
       'access_type=offline,prompt=consent',
       'E=F,(R,X)=W,?R=RF',
-      'http://lab.test:8080/a@b',
       'selector?context={Ens.ContextSearch/DSNs}',
       'ssl.key.location=/keys/a.pem,token_type=Bearer',
       'EDIFACTService:ENS',
@@ -188,6 +200,15 @@ describe('redactText: a text that holds secrets among other things', () => {
       'ERROR <Ens>ErrTCPTerminatedReadTimeoutExpired: TCP Read timeout (30) expired waiting for terminator',
     ])
       expect(redactText(text)).toBe(text);
+  });
+
+  it('does not read a text to its end again for each of thousands of open braces', () => {
+    const started = performance.now();
+    for (const part of ['password={', 'password={}}', 'password={a}}; ']) {
+      const shown = redactText(part.repeat(300_000 / part.length));
+      expect(shown.startsWith(`password=${REDACTED}`), part).toBe(true);
+    }
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 
   it('reads a long text in a moment, whatever it is made of', () => {

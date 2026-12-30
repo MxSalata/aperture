@@ -96,6 +96,30 @@ describe('isSecretKey', () => {
   });
 });
 
+describe('numbers and license keys', () => {
+  it('hides a number under a secret name, or inside a secret object, and counts it', () => {
+    const body = { WalletSecretConfig: { Secret: { user: 'x', pin: 482913, on: true } }, Port: 1972 };
+    expect(redactDeep(body)).toEqual({
+      value: { WalletSecretConfig: { Secret: { user: REDACTED, pin: REDACTED, on: true } }, Port: 1972 },
+      count: 2,
+    });
+    expect(redactDeep({ Password: 1234, AccessTokenInterval: 60 })).toEqual({
+      value: { Password: REDACTED, AccessTokenInterval: 60 },
+      count: 1,
+    });
+    expect(redactField('Password', 1234)).toBe(REDACTED);
+    expect(redactField('AccessTokenInterval', 60)).toBe(60);
+  });
+
+  it('hides the text of a license key file, whatever it stands under, and no other Key', () => {
+    const text = '[License]\r\nLicenseCapacity=x\r\nAuthorizationKey=made-up\r\n';
+    expect(redactDeep({ Key: text, Other: { Key: 'F1' } })).toEqual({
+      value: { Key: REDACTED, Other: { Key: 'F1' } },
+      count: 1,
+    });
+  });
+});
+
 describe('redactField', () => {
   it('hides only non-empty strings under a secret key', () => {
     expect(redactField('Password', 'hunter2')).toBe(REDACTED);

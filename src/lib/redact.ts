@@ -9,8 +9,8 @@
  * count too (`AuthToken`, `AccessKey`, `Pwd`), as the last one of a name or before `Value`:
  * `AccessKeyId` says which key it is.
  *
- * Only string values are hidden: booleans such as `ChangePassword`, numbers such as
- * `AccessTokenInterval` and paths such as `PrivateKeyFile` carry no secret material.
+ * Strings and numbers (a PIN) are hidden. Booleans such as `ChangePassword`, and what `NOT_SECRET` names,
+ * such as `AccessTokenInterval` and `PrivateKeyFile`, carry no secret material.
  */
 export const REDACTED = '••••••••';
 
@@ -37,9 +37,14 @@ export function isSecretKey(key: string): boolean {
   return ALWAYS_SECRET.test(k) || (SECRET_KEY.test(k) && !NOT_SECRET.test(k) && !SETTING_KEYS.test(k));
 }
 
-/** Redact one field: strings under a secret key become the placeholder; everything else passes. */
+/** The text of an IRIS license key file, which the license operations carry as `Key`. */
+const LICENSE_TEXT = /\bAuthorizationKey=/i;
+
+/** Redact one field: strings and numbers under a secret key become the placeholder; everything else passes. */
 export function redactField(key: string, value: unknown): unknown {
-  return typeof value === 'string' && value !== '' && isSecretKey(key) ? REDACTED : value;
+  return ((typeof value === 'string' && value !== '') || typeof value === 'number') && isSecretKey(key)
+    ? REDACTED
+    : value;
 }
 
 /** The name a name/value row carries. */
@@ -54,7 +59,7 @@ export function rowName(row: unknown): string | undefined {
  * `key` names the property `value` was read from, when the caller took it out of an object.
  *
  * Inside an object or array held under a secret key (`Secret`, `WalletSecretConfig`) every
- * string is secret material, whatever its own key; and in a name/value list (process
+ * string and number is secret material, whatever its own key; and in a name/value list (process
  * variables, a production host's settings) the secret word is in the sibling `Name`, so
  * `Value` and `DefaultValue` are hidden by it.
  */
@@ -62,8 +67,8 @@ export function redactDeep<T>(value: T, key?: string): { value: T; count: number
   let count = 0;
   const walk = (v: unknown, k: string | undefined, underSecret: boolean): unknown => {
     const secret = underSecret || (k !== undefined && isSecretKey(k));
-    if (typeof v === 'string') {
-      if (secret && v !== '') {
+    if (typeof v === 'string' || typeof v === 'number') {
+      if ((secret && v !== '') || LICENSE_TEXT.test(String(v))) {
         count += 1;
         return REDACTED;
       }
