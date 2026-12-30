@@ -100,7 +100,7 @@ export const atelierHandlers = [
     const { refusal, account } = allowed(request);
     if (refusal) return refusal;
     const url = new URL(request.url);
-    const ns = decodeURIComponent(String(params.ns));
+    const ns = String(params.ns); // decoded by MSW; a second time would fail on %SYS
     // A namespace that does not exist is a bodiless 404, as on IRIS.
     if (!mockDb.namespaces.some((n) => n.Name === ns)) return new HttpResponse(null, { status: 404 });
     const body = (await request.json().catch(() => ({}))) as { query?: string; parameters?: unknown[] };

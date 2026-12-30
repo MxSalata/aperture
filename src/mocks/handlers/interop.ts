@@ -356,7 +356,7 @@ function readable(
     const privileges = privilegesOf(account);
     if (!privileges.production?.read || (privilege && !privileges[privilege])) return forbidden();
     const flat: Record<string, string> = {};
-    for (const [k, v] of Object.entries(params)) flat[k] = decodeURIComponent(String(v ?? ''));
+    for (const [k, v] of Object.entries(params)) flat[k] = String(v ?? ''); // decoded by MSW
     return resolver({ account, params: flat, request });
   };
 }
@@ -414,7 +414,7 @@ export const interopHandlers = [
       );
     const allowed = privilegesOf(account).production;
     if (!allowed?.run || !allowed.runItem) return forbidden();
-    const p = find(String(params.ns), decodeURIComponent(String(params.production)));
+    const p = find(String(params.ns), String(params.production));
     if (!p) return notFound('Cannot open production');
     const running = PRODUCTIONS.find((q) => q.namespace === p.namespace && q.running);
     const suspended = PRODUCTIONS.find((q) => q.namespace === p.namespace && q.suspended);

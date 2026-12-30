@@ -136,6 +136,12 @@ describe('SQL through Atelier, on the demo instance', () => {
     expect(seen).toEqual(['omit', 'omit']);
   });
 
+  it('runs in a namespace whose name starts with a percent sign, as %SYS does', async () => {
+    await signIn('_SYSTEM', 'basic');
+    const { rows } = await runSql('%SYS', 'SELECT 1 AS One');
+    expect(rows).toEqual([[1]]);
+  });
+
   it('sends nothing for a text with no statement in it', async () => {
     await signIn('_SYSTEM', 'basic');
     await expect(runSql('USER', '-- a note')).rejects.toThrow(NOTHING_TO_RUN);

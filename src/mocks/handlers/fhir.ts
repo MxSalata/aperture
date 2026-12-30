@@ -188,7 +188,7 @@ export const fhirHandlers = [
   http.get('*/csp/fhir-management/api/jobs/:key', ({ request, params }) => {
     const { refusal } = allowed(request);
     if (refusal) return refusal;
-    const j = jobs.find((x) => x.job_key === decodeURIComponent(String(params.key)));
+    const j = jobs.find((x) => x.job_key === String(params.key));
     if (!j) return new HttpResponse(null, { status: 404 });
     advance(j);
     const { startedAt: _s, apply: _a, ...job } = j;
