@@ -3,12 +3,13 @@
 # must not sign in, and no process of the instance may hold IRIS_PASSWORD afterwards. A client tries SYS
 # on both ports, without a pause, from before the container starts; on new data, on a new durable
 # directory, and on data of a try-out (SYS in force) that was killed. An account that refuses the
-# password must not make a restart undo what was changed in IRIS since.
-#   scripts/live/first-start.sh aperture-iris:local [new] [durable] [killed] [refused] [cannot]
+# password must not make a restart undo what was changed in IRIS since. The password is the one that was
+# given, whatever its characters, from IRIS_PASSWORD and from a file, and SYS itself counts as none.
+#   scripts/live/first-start.sh aperture-iris:local [new] [durable] [killed] [refused] [cannot] [characters] [sys]
 set -euo pipefail
 image=${1:?usage: first-start.sh IMAGE [CASE...]}
 cases=("${@:2}")
-[ "${#cases[@]}" -gt 0 ] || cases=(new durable killed refused cannot)
+[ "${#cases[@]}" -gt 0 ] || cases=(new durable killed refused cannot characters sys)
 name=aperture-first volume=aperture-first-data net=aperture-first-net
 password=$(openssl rand -hex 12)
 work=$(mktemp -d)
@@ -118,6 +119,7 @@ def environment():
     cursor.execute('CREATE OR REPLACE FUNCTION ApertureCheck.Holders(pw VARCHAR(99)) RETURNS VARCHAR(9999) '
                    'LANGUAGE PYTHON {\n'
                    ' import glob\n'
+                   ' pw = pw.encode()\n'
                    ' read, held = 0, []\n'
                    ' for d in glob.glob("/proc/[0-9]*"):\n'
                    '  for f in ("environ", "cmdline"):\n'
@@ -126,11 +128,12 @@ def environment():
                    '   except OSError:\n'
                    '    continue\n'
                    '   read += 1\n'
-                   '   if pw.encode() in s: held.append(d + "/" + f)\n'
+                   '   if any(p in s for p in pw.split()): held.append(d + "/" + f)\n'
                    ' return str(read) + " read, held by: " + " ".join(held)\n}')
     cursor.execute("SELECT ApertureCheck.Own('IRIS_PASSWORD')")
     own = cursor.fetchone()[0]
-    cursor.execute('SELECT ApertureCheck.Holders(?)', [password])
+    # In clear, and as Base64, the form in which apply-password.sh hands it to IRIS.
+    cursor.execute('SELECT ApertureCheck.Holders(?)', [password + ' ' + base64.b64encode(password.encode()).decode()])
     holders = cursor.fetchone()[0]
     for f in ('Own', 'Holders'):
         cursor.execute(f'DROP FUNCTION ApertureCheck.{f}')
@@ -281,6 +284,40 @@ case_cannot() {
     if logged "Starting superserver"; then fail "the accounts cannot be changed ($harm), and IRIS opened its ports"; fi
   done
   echo "ok   accounts that cannot be changed: the container ends before IRIS opens a port"
+}
+
+# Starts one container with IRIS_PASSWORD and one with a file, and signs in with the password on both ports.
+both_ways() { # words for it
+  local way
+  printf '%s\n' "$password" >"$work/password"
+  chmod 644 "$work/password"
+  for way in IRIS_PASSWORD IRIS_PASSWORD_FILE; do
+    if [ "$way" = IRIS_PASSWORD ]; then
+      IRIS_PASSWORD=$password run -e IRIS_PASSWORD
+    else
+      run -v "$work/password:/run/secrets/iris_password:ro" -e IRIS_PASSWORD_FILE=/run/secrets/iris_password
+    fi
+    until_healthy "$1, by $way"
+    asks signs-in "$1, by $way"
+  done
+}
+
+# In single-user mode IRIS does not decode its environment, so a letter outside ASCII is the one to get wrong.
+case_characters() {
+  password='pässwörd "$HOME\`%'"'1"
+  both_ways "a password with umlauts, quotes, a dollar sign, a backslash and a backtick"
+  echo "ok   a password with umlauts, quotes, a dollar sign, a backslash and a backtick signs in"
+}
+
+# Somebody who asks for SYS gets it with the warning, and is not locked out, by a restart neither.
+case_sys() {
+  password=SYS
+  both_ways "IRIS_PASSWORD=SYS"
+  logged "WARNING: IRIS_PASSWORD is not set, or is SYS itself" || fail "IRIS_PASSWORD=SYS, and the log does not warn of it"
+  docker restart -t 60 "$name" >/dev/null
+  until_healthy "a restart with IRIS_PASSWORD=SYS"
+  asks signs-in "a restart with IRIS_PASSWORD=SYS"
+  echo "ok   IRIS_PASSWORD=SYS counts as none: SYS signs in, after a restart too, and the log warns"
 }
 
 for one in "${cases[@]}"; do "case_$one"; done
