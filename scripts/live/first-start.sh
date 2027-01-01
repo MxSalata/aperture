@@ -5,11 +5,11 @@
 # directory, and on data of a try-out (SYS in force) that was killed. An account that refuses the
 # password must not make a restart undo what was changed in IRIS since. The password is the one that was
 # given, whatever its characters, from IRIS_PASSWORD and from a file, and SYS itself counts as none.
-#   scripts/live/first-start.sh aperture-iris:local [new] [durable] [killed] [refused] [cannot] [characters] [sys] [marks]
+#   scripts/live/first-start.sh aperture-iris:local [new] [durable] [killed] [refused] [cannot] [characters] [sys] [marks] [empty]
 set -euo pipefail
 image=${1:?usage: first-start.sh IMAGE [CASE...]}
 cases=("${@:2}")
-[ "${#cases[@]}" -gt 0 ] || cases=(new durable killed refused cannot characters sys marks)
+[ "${#cases[@]}" -gt 0 ] || cases=(new durable killed refused cannot characters sys marks empty)
 name=aperture-first volume=aperture-first-data net=aperture-first-net
 password=$(openssl rand -hex 12)
 work=$(mktemp -d)
@@ -339,6 +339,28 @@ case_marks() {
     password=SYS asks refused "a file in UTF-16$order"
   done
   echo "ok   a file with the mark of UTF-8 gives its password; one in UTF-16 counts as refused, and the log says so"
+}
+
+# An IRIS whose rules somebody loosened takes an empty password too. A file with nothing in it must not give it one.
+case_empty() {
+  new_volume
+  run "${durable[@]}"
+  until_healthy "a try-out whose rules take an empty password"
+  in_iris "rules that take an empty password" <<'OBJECTSCRIPT'
+Kill p  Set p("PasswordPattern")="0.255ANP",sc=##class(Security.System).Modify("SYSTEM",.p)
+Set:sc sc=$System.Security.ValidatePassword("","_SYSTEM")
+Write:sc !,"@@ok",!  Write:'sc $System.Status.GetErrorText(sc),!
+Halt
+OBJECTSCRIPT
+  docker stop -t 60 "$name" >/dev/null
+  : >"$work/password"
+  chmod 644 "$work/password"
+  run "${durable[@]}" -v "$work/password:/run/secrets/iris_password:ro" -e IRIS_PASSWORD_FILE=/run/secrets/iris_password
+  until_healthy "an empty file, where the rules take an empty password"
+  logged "gives no password" || fail "an empty file: the log does not say that it gives no password"
+  if logged "IRIS_PASSWORD is the password of"; then fail "an empty file: the log says that its password was set"; fi
+  password='' asks refused "an empty file, where the rules take an empty password"
+  echo "ok   a file with nothing in it gives no account an empty password, also where IRIS would take one"
 }
 
 for one in "${cases[@]}"; do "case_$one"; done

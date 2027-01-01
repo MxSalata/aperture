@@ -168,8 +168,9 @@ before_the_ports() {
 
   [ -n "$password" ] || [ -z "$todo" ] || say "the file that IRIS_PASSWORD_FILE names gives no password: it is missing, empty or in UTF-16 (save it as UTF-8), or the container's user (uid $UID) may not read it"
 
-  # An account without an answer, because the session failed, counts as one that did not take the password.
-  [ -z "$todo" ] || answers=$(set_passwords "$todo")
+  # An account without an answer, because the session failed, counts as one that did not take the password. No
+  # password is not offered: rules that somebody loosened could take it.
+  [ -z "$todo" ] || [ -z "$password" ] || answers=$(set_passwords "$todo")
   while IFS= read -r account; do
     if [ -z "$account" ]; then continue; fi
     n=$((n + 1))
