@@ -52,6 +52,7 @@ describe('what a statement does', () => {
     for (const sql of [
       'EXPLAIN STAT SELECT Purge()',
       'explain alt stat select Sample.Purge()',
+      'EXPLAIN STATS SELECT Purge()',
       'EXPLAIN STAT DELETE FROM t',
     ])
       expect(classifyStatement(sql)).toMatchObject({ read: false, keyword: 'EXPLAIN' });

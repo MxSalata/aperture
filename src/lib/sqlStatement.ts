@@ -127,9 +127,9 @@ export function classifyStatement(sql: string): StatementKind {
   const first = words[0] ?? '';
   if (!first) return { read: false, keyword: '' };
   if (first === 'EXPLAIN') {
-    // EXPLAIN only plans its statement, but with the word STAT it runs it, for the figures.
-    const [options] = /^EXPLAIN\s+(?:(?:ALT|STAT)\b\s*)*/i.exec(text) ?? [''];
-    const run = /\bSTAT\b/i.test(options) && classifyStatement(text.slice(options.length));
+    // EXPLAIN only plans its statement, but with the word STAT (or STATS) it runs it, for the figures.
+    const [options] = /^EXPLAIN\s+(?:(?:ALT|STATS?)\b\s*)*/i.exec(text) ?? [''];
+    const run = /\bSTATS?\b/i.test(options) && classifyStatement(text.slice(options.length));
     return run && !run.read ? { ...run, keyword: first } : { read: true, keyword: first };
   }
   // A CTE reads unless the statement it feeds writes.
