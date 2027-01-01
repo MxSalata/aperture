@@ -478,8 +478,9 @@ API's query action, `POST /api/atelier/v8/{ns}/action/query?positional=1&max=N` 
   values (IRIS answers SQLCODE -400), so none are sent with it.
 - **Changes are named first.** `lib/sqlStatement.ts` reads the first keyword outside comments and strings:
   `SELECT`, `EXPLAIN` and a `WITH` that feeds a `SELECT` are reads, everything else (a `CALL` included) is a
-  change, and so is a `SELECT` that calls a schema-qualified function (IRIS runs SqlProc class methods there,
-  and some write). A change shows a warning as it is typed, is confirmed with its kind and namespace, is refused in a
+  change, and so is a `SELECT` that calls a stored function (IRIS runs SqlProc class methods there, and some
+  write): any function with a schema, or whose name is none of IRIS's own functions of 2026.2 and 2026.3. A
+  function that a later version brings is asked about until it is on that list. A change shows a warning as it is typed, is confirmed with its kind and namespace, is refused in a
   read-only tab and is recorded in Activity. It is a warning, not a control: the account's SQL privileges decide.
 - **The catalogue and the diagnostics** are queries too: `INFORMATION_SCHEMA.TABLES` and `COLUMNS`,
   `CURRENT_STATEMENTS` (which has no column with the statement's text) and `STATEMENTS` (count, total and average

@@ -5,9 +5,9 @@
  *
  * Only a statement whose first keyword is SELECT, EXPLAIN or WITH (a common table expression feeding
  * a SELECT) is a read; everything else, a CALL included (a procedure may write), is a change. So is a
- * SELECT that calls a schema-qualified function (`%iKnow_Objects.DeleteDomain(1)`): IRIS runs SqlProc
- * class methods as stored functions, and some write. An unqualified stored function cannot be told
- * apart from a built-in one, so it still counts as a read.
+ * SELECT that calls a stored function (`%iKnow_Objects.DeleteDomain(1)`): IRIS runs SqlProc class methods
+ * as such, and some write. Without a schema, IRIS looks for it in the default one: every name that is none
+ * of IRIS's own (`BUILT_IN`) counts as a stored function.
  */
 export interface StatementKind {
   read: boolean;
@@ -69,8 +69,52 @@ export function stripSql(sql: string): string {
   return out.trim();
 }
 
-/** A call of `schema.name(` (each part plain or delimited, which `stripSql` leaves as `""`). */
-const STORED_FUNCTION = /(?:[A-Za-z_%][\w%]*|"")\s*\.\s*(?:[A-Za-z_%][\w%]*|"")\s*\(/;
+/**
+ * The functions of IRIS's own SQL, and the other words of a query that a bracket can follow. Names of stored
+ * functions they cannot be: IRIS 2026.2 and 2026.3 look for no stored function of these names, as they do
+ * for every other (SQLCODE -359). So it is with every name that begins with a "$".
+ */
+const BUILT_IN = new Set(
+  `ABS ACOS ASCII ASIN ATAN ATAN2 AVG CAST CEILING CHAR CHARACTER_LENGTH CHARINDEX CHAR_LENGTH COALESCE CONCAT
+  CONVERT COS COT COUNT CUME_DIST CURDATE CURRENT_DATE CURRENT_TIME CURRENT_TIMESTAMP CURTIME DATABASE DATALENGTH
+  DATE DATEADD DATEDIFF DATENAME DATEPART DATE_TRUNC DAY DAYNAME DAYOFMONTH DAYOFWEEK DAYOFYEAR DECODE DEGREES
+  DENSE_RANK EMBEDDING EXP FIRST_VALUE FLOOR GETDATE GETUTCDATE GREATEST HASHBYTES HOUR IFNULL INSTR ISNULL
+  ISNUMERIC JSON_ARRAY JSON_ARRAYAGG JSON_OBJECT JSON_OBJECTAGG LAG LAST_DAY LAST_IDENTITY LAST_VALUE LCASE LEAD
+  LEAST LEFT LEN LENGTH LIST LOG LOG10 LOWER LPAD LTRIM MAX MIN MINUTE MOD MONTH MONTHNAME NOW NTH_VALUE NTILE
+  NULLIF NVL PATINDEX PERCENT_RANK PI POSITION POWER PREDICT PROBABILITY QUARTER RADIANS RANK REPEAT REPLACE
+  REPLICATE REVERSE RIGHT ROUND ROW_NUMBER RPAD RTRIM SEARCH_INDEX SECOND SIGN SIN SPACE SQRT SQUARE STDDEV
+  STDDEV_POP STDDEV_SAMP STR STRING STUFF SUBSTR SUBSTRING SUM SYSDATE TAN TIMESTAMPADD TIMESTAMPDIFF TOCHAR
+  TODATE TO_CHAR TO_DATE TO_NUMBER TO_POSIXTIME TO_TIMESTAMP TO_VECTOR TRIM TRUNCATE UCASE UNIX_TIMESTAMP UPPER
+  USER VARIANCE VAR_POP VAR_SAMP VECTOR_COSINE VECTOR_DOT_PRODUCT WEEK XMLAGG XMLCONCAT XMLELEMENT XMLFOREST YEAR
+  %ALPHAUP %BITMAPCHUNK %CHUNK %COLLATE %DLIST %EXACT %EXTERNAL %INTERNAL %MINUS %MVR %OBJECT %ODBCIN %ODBCOUT
+  %OID %PLUS %SIMILARITY %SQLSTRING %SQLUPPER %STRING %TRUNCATE %UPPER %VHASH
+
+  ALL AND ANY AS BETWEEN BY CASE DISTINCT ELSE EXCEPT EXISTS FROM HAVING IN INTERSECT IS JOIN LIKE NOT ON OR SELECT
+  SOME THEN TOP UNION USING VALUES WHEN WHERE WITH %AFTERHAVING %ALLINDEX %FOREACH %IGNOREINDEX %INLIST %MATCHES
+  %NOINDEX %STARTSWITH CHARACTER DEC DECIMAL DOUBLE FLOAT NCHAR NUMERIC TIME VARCHAR`.split(/\s+/),
+);
+/** Words that a stored function could be named after, but that stand before a bracket in a query of IRIS's. */
+const CLAUSES = new Set(['COLUMNS', 'JSON_TABLE', 'LATERAL', 'LIMIT', 'OFFSET', 'OVER']);
+
+/** A name as IRIS takes it, or a delimited one, which `stripSql` leaves as `""`. */
+const NAME = '(?:""|[\\p{L}_%$@#][\\p{L}\\p{N}_%$@#]*)';
+/** Types with a length that are no words of IRIS's SQL: `CONVERT(VARBINARY(5), x)`, but `{fn CONVERT(f(1), ...)}`. */
+const TYPE = '(?:N?VARCHAR2?|(?:VAR)?BINARY|NUMBER|TIMESTAMP|DATETIME2)\\s*\\(';
+/** `name (`, with what tells of the name: the dot behind its schema, or the CAST or CONVERT it is a type in. */
+const CALL = new RegExp(`(?:(\\.)\\s*|\\b(AS\\s+|CONVERT\\s*\\(\\s*(?=${TYPE})))?(${NAME})\\s*\\(`, 'giu');
+/** The columns of a common table expression: `WITH t (a, b) AS (`. */
+const CTE_COLUMNS = new RegExp(`${NAME}\\s*\\([^()]*\\)\\s*(?=AS\\s*\\()`, 'giu');
+
+/** Whether the text of a query (out of `stripSql`) calls a stored function. */
+function callsStoredFunction(text: string): boolean {
+  for (const [, schema, type, name] of text.replace(CTE_COLUMNS, ' ').matchAll(CALL)) {
+    const word = name.toUpperCase();
+    if (schema) return true;
+    if (type || BUILT_IN.has(word) || CLAUSES.has(word) || /^\$(?!\$)/.test(word)) continue;
+    return true;
+  }
+  return false;
+}
 
 export function classifyStatement(sql: string): StatementKind {
   const text = stripSql(sql);
@@ -82,7 +126,7 @@ export function classifyStatement(sql: string): StatementKind {
   const writes = first === 'WITH' && words.find((w) => ['INSERT', 'UPDATE', 'DELETE'].includes(w));
   if (writes) return { read: false, keyword: writes, effect: EFFECTS[writes] };
   if (first === 'SELECT' || first === 'WITH')
-    return STORED_FUNCTION.test(text)
+    return callsStoredFunction(text)
       ? { read: false, keyword: first, effect: EFFECTS.FUNCTION }
       : { read: true, keyword: first };
   const keyword =

@@ -47,6 +47,45 @@ describe('what a statement does', () => {
     expect(classifyStatement('EXPLAIN SELECT Sample.Purge()')).toMatchObject({ read: true });
   });
 
+  it.each([
+    'SELECT Purge(1)',
+    'select purge (?)',
+    'SELECT "Purge"(1)',
+    'SELECT %Purge(1)',
+    'SELECT L\u00f6schen(1)',
+    'SELECT Sample.L\u00f6schen(1)',
+    'SELECT Sample.Length(Name) FROM Sample.Person',
+    'SELECT $$Purge^Sample(1)',
+    'SELECT $$Purge(1)',
+    'SELECT a FROM Purge(1)',
+    'SELECT UPPER(Purge(Name)) FROM Sample.Person',
+    'SELECT CAST(Purge(1) AS VARCHAR(5))',
+    'SELECT CONVERT(VARCHAR(5), Purge(1))',
+    'SELECT {fn CONVERT(Purge(1), SQL_VARCHAR)}',
+    'SELECT Name FROM Sample.Person WHERE Age > ALL (SELECT Purge(Age) FROM Sample.Person)',
+    'WITH x (a) AS (SELECT Purge(1)) SELECT a FROM x',
+  ])('takes a stored function for a change without its schema too: %s', (sql) => {
+    expect(classifyStatement(sql)).toMatchObject({
+      read: false,
+      effect: 'calls a stored function, which may change data',
+    });
+  });
+
+  it.each([
+    'SELECT $LENGTH(Name), $LISTGET(Tags, 1), {fn UCASE(Name)} FROM Sample.Person',
+    "SELECT TO_CHAR(DOB, 'YYYY'), DATEDIFF('yy', DOB, CURRENT_DATE), NVL(Age, 0), CURRENT_TIMESTAMP(3) FROM Sample.Person",
+    'SELECT CAST(a AS VARBINARY(5)), CONVERT(VARBINARY (5), b), CAST(c AS NUMERIC(10, 2)) FROM Sample.T',
+    'SELECT COUNT(DISTINCT BY(City) Name %FOREACH(City)), SUM(Age) OVER (PARTITION BY City) FROM Sample.Person',
+    'SELECT TOP (5) Name FROM %IGNOREINDEX (A) Sample.Person AS p JOIN (SELECT 1 AS a) AS q ON (q.a = p.ID)',
+    'SELECT Name FROM Sample.Person WHERE (Age IN (1, 2) OR NOT (Age BETWEEN (1) AND (9))) AND EXISTS (SELECT 1)',
+    'SELECT Name FROM Sample.Person WHERE City %INLIST (?) UNION ALL (SELECT Name FROM Sample.Pet) LIMIT (5)',
+    "SELECT x FROM JSON_TABLE('[1]', '$' COLUMNS (x VARCHAR(5) PATH '$'))",
+    'WITH x (a, b) AS (SELECT 1, 2), "y" (c) AS (SELECT 3) SELECT a FROM x, "y"',
+    'SELECT VECTOR_COSINE(v, TO_VECTOR(?, DOUBLE, 3)) FROM Sample.V ORDER BY (1)',
+  ])('takes what IRIS brings along for a read: %s', (sql) => {
+    expect(classifyStatement(sql)).toMatchObject({ read: true });
+  });
+
   it('is not fooled by comments or strings', () => {
     expect(classifyStatement("-- DELETE FROM t\nSELECT 'DROP TABLE x' FROM t")).toMatchObject({ read: true });
     expect(classifyStatement('/* SELECT */ DROP TABLE t')).toMatchObject({ read: false, keyword: 'DROP' });
