@@ -272,9 +272,9 @@ function endedWith(reason: string, changes: string[]): string {
  * used, and IRIS ends the session for it. Two loads in quick succession are over by then.
  */
 const TAKEN_OVER_MS = 500;
-/** When this page took its session over; 0 when it began without one. */
-let takenOverAt = 0;
-const stillSettling = () => Math.max(0, takenOverAt + TAKEN_OVER_MS - Date.now());
+/** When this page took its session over, on a clock that nobody sets; never, when it began without one. */
+let takenOverAt = -Infinity;
+const stillSettling = () => Math.max(0, takenOverAt + TAKEN_OVER_MS - performance.now());
 
 /**
  * Whether the access token expires within the next 20 seconds: time to refresh it, so that no request
@@ -638,7 +638,7 @@ export const useSession = create<SessionState>()(
         return p as SessionState;
       },
       onRehydrateStorage: () => (s) => {
-        takenOverAt = s?.status === 'authenticated' ? Date.now() : 0;
+        takenOverAt = s?.status === 'authenticated' ? performance.now() : -Infinity;
       },
     },
   ),

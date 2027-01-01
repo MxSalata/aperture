@@ -18,10 +18,12 @@ export async function authorizationFor(signIn: SignIn): Promise<string | null> {
 
 /**
  * After a 401 to a request sent with `sentWith`: what to send it again with, or null when the instance
- * refuses to renew the session. It throws when no answer to that came: the session may go on, and when IRIS
- * did take the refresh, the next one ends it there and here. IRIS revokes an access token the moment it issues the next one, so a request sent
- * just before a refresh finished comes back 401 although the session is fine. It gets the current
- * token: refreshing again would revoke the token every other request just moved to.
+ * refuses to renew the session. IRIS revokes an access token the moment it issues the next one, so a
+ * request sent just before a refresh finished comes back 401 although the session is fine. It gets the
+ * current token: refreshing again would revoke the token every other request just moved to.
+ *
+ * Throws when no answer came to the refresh, which does not end the session: the next request asks again,
+ * and if IRIS did take the first one, it refuses the second and ends the session with all its tokens.
  */
 export async function renewedAuthorization(signIn: SignIn, sentWith: string | null): Promise<string | null> {
   signIn.check();
