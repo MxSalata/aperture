@@ -1,30 +1,43 @@
 #!/bin/bash
-# Run by iris-main once IRIS is up (see start.sh). On the first start only, IRIS_PASSWORD becomes
-# the password of the accounts the image build gave SYS, the list init.script wrote to
-# image-accounts; then a marker records that it was applied. So a restart keeps every password
-# changed in IRIS since, and an account an administrator created is never touched. The marker
-# lives with IRIS's data: in the durable directory when ISC_DATA_DIRECTORY is set, otherwise in the
-# container, which a new container (docker compose up after a change to .env) starts without.
-# IRIS reads the password from its own environment, so it is never written to a file, a command
-# line or the log.
+# The passwords of the image's accounts, in two steps. start.sh takes the first, before_the_ports,
+# with the password in its variable $password; iris-main runs this file once IRIS is up.
+#
+# Before the ports: IRIS starts in single-user mode, in which nothing listens, the accounts get their
+# passwords, and IRIS stops again. The password becomes that of the accounts the image build gave SYS,
+# the list init.script wrote to image-accounts. Those that took it go into a record, and no later start
+# touches an account in it. So a restart keeps every password changed in IRIS since, and an account an
+# administrator created is never touched. The record lives with IRIS's data: in the durable directory
+# when ISC_DATA_DIRECTORY is set, otherwise in the container, which a new container (docker compose up
+# after a change to .env) starts without. With nothing left to do, a start leaves this step out.
 #
 # IRIS's rules may refuse the password (by default 3 to 255 letters, digits and punctuation). The
 # published password SYS must not stay in force then: an account that refused and still takes SYS
 # gets a random password, which is written nowhere. One that does not take SYS has a password of its
-# own (a durable directory from before the marker existed) and keeps it. The marker stays absent, so
-# the next start tries again, on the accounts with a random password too.
+# own (a durable directory from before the record existed) and keeps it. The next start tries both
+# again. When the step cannot be done at all, the container ends: its ports would open with SYS.
 #
 # CSPSystem, which the container's own Web Gateway signs in to IRIS with, holds no role and no person
-# signs in with it. So it never gets IRIS_PASSWORD but a random password, at any start at which it
-# takes SYS: with a durable directory from before this step too. The gateway has to have it as well,
-# so it is asked afterwards, and at every later start, whether it still gets through to IRIS.
+# signs in with it. So it never gets the password but a random one, at any start at which it takes SYS.
 #
-# When SYS may still be in force after all that, or the gateway does not answer, the log says so and
-# the sign that start.sh put up stays, which makes the container's health check fail. Always exits 0:
-# a refused password must not stop IRIS.
+# Once IRIS is up: makes sure that no account of the first step takes SYS after all, and asks whether
+# the gateway gets through to IRIS, which has to have the password of CSPSystem as well. When SYS may
+# still be in force, or the gateway does not answer, the log says so and the sign that start.sh put up
+# stays, which makes the container's health check fail. Exits 0 all the same.
+#
+# The password is in no file, on no command line and not in the log. The one process that has it in its
+# environment is the session that sets it, in single-user mode.
 home=/home/irisowner/aperture
 data="${ISC_DATA_DIRECTORY:-$home}"
 instance="${ISC_DATA_DIRECTORY:-/usr/irissys}"
+ini="$instance/csp/bin/CSP.ini"
+recovery=aperture-recovery
+# One account per line; an empty file, as version 1.7.6 and older wrote it, means all of them.
+record="$data/.aperture-password-applied"
+# Whose the password of CSPSystem is: "own", somebody's, or given here (empty in version 1.7.6 and older).
+gateway_record="$data/.aperture-gateway-password"
+gateway_account="CSPSystem, the account of the container's Web Gateway"
+sign="$home/.sys-password-in-force"
+bypass='' # -B in single-user mode, which lets no other session in
 problem=''
 say() { echo "Aperture image: $*"; }
 warn() {
@@ -35,49 +48,122 @@ warn_in_force() { # accounts
   warn "THE PUBLISHED PASSWORD SYS MAY STILL WORK for $1. Close the ports, or change the password in IRIS now"
 }
 
+# Each session reads one statement per line. Its answers are lines that begin with "@@".
+in_iris() { iris session IRIS -U %SYS $bypass 2>&1; }
+
 # Whether the account's password is SYS: "@@takes-sys 1" or 0. By its stored hash, which is right for
 # an account that is locked or disabled for now too and counts as no failed sign-in; by a sign-in
-# when there is no hash to compare. In a session of its own, because a Login makes it that user's.
+# when there is no hash to compare. No answer when IRIS cannot read its accounts; 0 for one that is not
+# there (error 838). In a session of its own, because a Login makes it that user's.
 takes_sys() {
-  APERTURE_ACCOUNT="$1" iris session IRIS -U %SYS 2>&1 <<'OBJECTSCRIPT' | sed -n 's/.*@@takes-sys \([01]\).*/\1/p'
-Set u=$System.Util.GetEnviron("APERTURE_ACCOUNT"),is=""
+  APERTURE_ACCOUNT="$1" in_iris <<'OBJECTSCRIPT' | sed -n 's/.*@@takes-sys \([01]\).*/\1/p'
+Set u=$System.Util.GetEnviron("APERTURE_ACCOUNT"),is="",o=""
 Try { Set o=##class(Security.Users).%OpenId($ZConvert(u,"L")),is=($System.Encryption.PBKDF2("SYS",o.PasswordHashWorkFactor,o.Salt,$Length(o.Password),$Extract(o.PasswordHashAlgorithm,4,*))=o.Password) } Catch e { Set is="" }
-Set:is="" is=''$System.Security.Login(u,"SYS")  Write !,"@@takes-sys ",is,!
+If $IsObject(o) { Set:is="" is=''$System.Security.Login(u,"SYS") } ElseIf '##class(Security.Users).Exists(u,,.sc),$System.Status.GetErrorCodes(sc)=838 { Set is=0 }
+Write:is'="" !,"@@takes-sys ",is,!
 Halt
 OBJECTSCRIPT
 }
 
 # 32 characters: 28 random ones, and one of each kind that password rules ask for.
 randomise() {
-  APERTURE_ACCOUNT="$1" iris session IRIS -U %SYS 2>&1 <<'OBJECTSCRIPT' | grep -q '@@randomised'
+  APERTURE_ACCOUNT="$1" in_iris <<'OBJECTSCRIPT' | grep -q '@@randomised'
 Kill p  Set p("Password")=$Translate($System.Encryption.Base64Encode($System.Encryption.GenCryptRand(21)),"+/=","xyz")_"aZ7.",p("ChangePassword")=0,sc=##class(Security.Users).Modify($System.Util.GetEnviron("APERTURE_ACCOUNT"),.p)  Kill p  If sc Write !,"@@randomised",!
 Halt
 OBJECTSCRIPT
 }
 
-accounts() {
-  local marker="$data/.aperture-password-applied" answers account took=0 closed='' own='' open=''
-  if [ -e "$marker" ]; then
-    say "IRIS_PASSWORD was applied at the first start; the accounts keep their passwords"
-    return
-  fi
+# --- Before the ports ---------------------------------------------------------------------------
 
-  # Each session reads one statement per line. Its answers are lines that begin with "@@"; an account
-  # without an answer, because the session failed, counts as one that did not take the password.
-  answers=$(iris session IRIS -U %SYS 2>&1 <<'OBJECTSCRIPT'
-Set pw=$System.Util.GetEnviron("IRIS_PASSWORD"),list=##class(%Stream.FileCharacter).%New(),sc=list.LinkToFile("/home/irisowner/aperture/image-accounts")
-While 'list.AtEnd { Set u=$ZStrip(list.ReadLine(),"<>W")  Continue:u=""  If '##class(Security.Users).Exists(u) { Write !,"@@absent ",u,!  Continue }  Kill p  Set p("Password")=pw,p("ChangePassword")=0,sc=##class(Security.Users).Modify(u,.p)  If sc { Write !,"@@set ",u,! } Else { Write !,"@@why ",u,": ",$Translate($system.Status.GetErrorText(sc),$Char(13,10),"  "),! } }
-Kill pw,p,list
+accounts_to_do() {
+  sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d' "$home/image-accounts" |
+    if [ -s "$record" ]; then grep -vxiF -f "$record"; elif [ ! -e "$record" ]; then cat; fi
+}
+gateway_has_sys() { grep -qE '^Password=(SYS|]]]U1lT)[[:space:]]*$' "$ini" 2>/dev/null; }
+
+# In one piece, so that a kill or a full disk leaves the file before or the new one, never an empty one.
+write_record() { # FILE, lines
+  printf '%s\n' "$2" >"$1.new" && [ -s "$1.new" ] && sync "$1.new" && mv "$1.new" "$1" && sync "$data"
+}
+
+# The CPF merge file, if there is one, is for the start that follows.
+start_iris() { # the state it has to come to, then options
+  said=$(env -u ISC_CPF_MERGE_FILE iris start IRIS "${@:2}" </dev/null 2>&1)
+  [[ $(iris qlist IRIS) == *"^$1,"* ]]
+}
+start_single_user() { start_iris 'sign-on inhibited' nostu && bypass=-B; }
+stop_iris() { # bypass in single-user mode
+  bypass=''
+  said=$(iris stop IRIS quietly "$@" </dev/null 2>&1)
+  is_down
+}
+is_down() { [[ $(iris qlist IRIS) == *^down,* ]]; }
+
+# After a kill IRIS replays its journal at the next full start, with the accounts as they were then. That would
+# undo a password set in single-user mode, and SYS could be back.
+was_killed() {
+  in_iris <<'OBJECTSCRIPT' | grep '@@killed' >/dev/null
+Set last=$Piece($Get(^%SYS("JOURNAL","LAST")),"^")  If last'="",last'["SHUTDOWN" Write !,"@@killed",!
 Halt
 OBJECTSCRIPT
-  )
-  answered() { grep -qxF -- "@@$1 $2" <<<"$answers"; }
+}
+# So IRIS has that start first, with a configuration of its own: no web server, and the superserver on the
+# loopback address only. iris.cpf stays as it is.
+recover() {
+  sed -e 's/^DefaultPortBindAddress=.*/DefaultPortBindAddress=127.0.0.1/' -e 's/^WebServer=.*/WebServer=0/' \
+    "$instance/iris.cpf" >"$instance/$recovery.cpf"
+  [ "$(grep -cxE 'DefaultPortBindAddress=127.0.0.1|WebServer=0' "$instance/$recovery.cpf")" = 2 ] &&
+    start_iris running quietly "$recovery" && stop_iris
+}
+remove_recovery() { rm -f "$instance/$recovery.cpf" "$instance/$recovery.cpf"_*; }
 
+reach_single_user() {
+  start_single_user || return
+  was_killed || return 0
+  halted
+  stop_iris bypass && recover && start_single_user
+}
+
+# Gives the accounts the password, and prints what came of it for each. The rules are asked first: for some
+# accounts, irisowner for one, Modify takes a password that they refuse, an empty one too.
+set_passwords() { # accounts, one per line
+  APERTURE_ACCOUNTS="$1" APERTURE_PASSWORD="$password" in_iris <<'OBJECTSCRIPT'
+Set pw=$System.Util.GetEnviron("APERTURE_PASSWORD"),list=$System.Util.GetEnviron("APERTURE_ACCOUNTS")
+For i=1:1:$Length(list,$Char(10)) { Set u=$Piece(list,$Char(10),i)  If '##class(Security.Users).Exists(u,,.sc),$System.Status.GetErrorCodes(sc)=838 { Write !,"@@absent ",u,!  Continue }  Kill p  Set p("Password")=pw,p("ChangePassword")=0,sc=$System.Security.ValidatePassword(pw,u)  Try { Set:sc sc=##class(Security.Users).Modify(u,.p) } Catch e { Set sc=e.AsStatus() }  If sc { Write !,"@@set ",u,! } Else { Write !,"@@why ",u,": ",$System.Status.GetOneErrorText(sc,1),! } }
+Kill pw,p
+Halt
+OBJECTSCRIPT
+}
+
+# Returns only when the ports may open; otherwise the container ends with the status.
+before_the_ports() {
+  local todo answers account took=0 finished='' closed='' own='' open='' gateway='' why='' stop=''
+  remove_recovery
+  todo=$(accounts_to_do)
+  if [ -z "$todo" ]; then
+    say "IRIS_PASSWORD was applied at the first start; the accounts keep their passwords"
+    if [ -e "$gateway_record" ] && ! gateway_has_sys; then return; fi
+  fi
+  trap 'stop=1' TERM INT # docker stop: looked at between the steps, so IRIS is never cut off in one
+  halted() { [ -z "$stop" ] || { [ -z "$bypass" ] || stop_iris bypass; exit 143; }; }
+
+  reach_single_user || why="IRIS does not start in single-user mode"
+  remove_recovery
+  halted
+  if [ -n "$why" ]; then
+    cannot "$todo" "$why"
+    return
+  fi
+  [ ! -s "$record" ] || [ -z "$todo" ] || say "IRIS_PASSWORD was applied at an earlier start to: $(paste -sd ' ' "$record"). They keep their passwords"
+
+  [ -n "$password" ] || [ -z "$todo" ] || say "the file that IRIS_PASSWORD_FILE names gives no password: it is missing or empty, or the container's user (uid $UID) may not read it"
+
+  # An account without an answer, because the session failed, counts as one that did not take the password.
+  [ -z "$todo" ] || answers=$(set_passwords "$todo")
   while IFS= read -r account; do
-    account=$(sed 's/^[[:space:]]*//; s/[[:space:]]*$//' <<<"$account")
-    if [ -z "$account" ] || answered absent "$account"; then continue; fi
-    if answered set "$account"; then
-      took=$((took + 1))
+    if [ -z "$account" ]; then continue; fi
+    if grep -qxF -e "@@set $account" -e "@@absent $account" <<<"$answers"; then
+      finished+="$account"$'\n'
       continue
     fi
     case "$(takes_sys "$account")" in
@@ -85,21 +171,57 @@ OBJECTSCRIPT
       1) if randomise "$account"; then closed="$closed, $account"; else open="$open, $account"; fi ;;
       *) open="$open, $account" ;;
     esac
-  done <"$home/image-accounts"
+  done <<<"$todo"
+  took=$(grep -c '^@@set ' <<<"$answers")
+  halted
 
-  [ "$took" -gt 0 ] && say "IRIS_PASSWORD is the password of $took of the image's accounts"
-  if [ "$took" -gt 0 ] && [ -z "$closed$own$open" ]; then
-    touch "$marker"
+  # IRIS writes the new password into CSP.ini, which the gateway reads when Apache starts. Not into one it may not write.
+  case "$(takes_sys CSPSystem)" in
+    0) [ -e "$gateway_record" ] || gateway=own ;;
+    1) if [ -w "$ini" ] && rm -f "$gateway_record" && randomise CSPSystem; then gateway=given; fi ;;
+  esac
+
+  # What was changed in single-user mode is safe once IRIS has stopped, so the records come after that.
+  if ! stop_iris bypass || [ -n "$open" ]; then
+    cannot "$todo" "the accounts could not be changed${open:+: ${open#, }}"
     return
   fi
+  [ -z "$finished" ] || write_record "$record" "$(cat "$record" 2>/dev/null; printf '%s' "$finished")" ||
+    say "$record cannot be written, so the next start sets these passwords again"
+  [ -z "$gateway" ] || write_record "$gateway_record" "$gateway"
+  halted
+  trap - TERM INT
+  export APERTURE_CHECK="$todo"
+
+  [ "$took" = 0 ] || say "IRIS_PASSWORD is the password of $took of the image's accounts"
+  [ "$gateway" != given ] || say "$gateway_account, has a new random password instead of SYS"
+  [ -n "$closed$own" ] || return 0
   sed -n 's/^@@why /Aperture image: IRIS_PASSWORD not set for /p' <<<"$answers"
-  [ -n "$closed" ] && say "the demonstration password SYS was switched off for ${closed#, }: each has a random password now, which nobody knows"
-  [ -n "$own" ] && say "SYS does not work for ${own#, }: the password set earlier stays"
-  if [ -n "$open" ] || [ "$took$closed$own" = 0 ]; then
-    open=${open#, }
-    warn_in_force "${open:-the accounts of this image}"
-  fi
+  [ -z "$closed" ] || say "the demonstration password SYS was switched off for ${closed#, }: each has a random password now, which nobody knows"
+  [ -z "$own" ] || say "SYS does not work for ${own#, }: the password set earlier stays"
   say "TO DO: choose an IRIS_PASSWORD that IRIS takes (by default 3 to 255 letters, digits and punctuation) and start a container with it (with Compose: change .env, then docker compose up -d)"
+}
+cannot() { # accounts still to do, why
+  [ -z "$said" ] || printf '%s\n' "$said"
+  if [ -z "$1" ] && is_down; then return 0; fi # CSPSystem alone: the step below sees to it
+  say "STOPPED: $2, and with its ports open the published password SYS could work"
+  return 1
+}
+
+# --- Once IRIS is up ----------------------------------------------------------------------------
+
+# The accounts of the step above once more. Where IRIS's terminal asks for a password no session answers,
+# and what that step saw has to do.
+accounts() {
+  local account closed='' open='' rest
+  while IFS= read -r account; do
+    if [ -z "$account" ] || [ "$(takes_sys "$account")" != 1 ]; then continue; fi
+    if randomise "$account"; then closed="$closed, $account"; else open="$open, $account"; fi
+    rest=$(grep -vxiF -- "$account" "$record" 2>/dev/null)
+    if [ -n "$rest" ]; then write_record "$record" "$rest"; else rm -f "$record"; fi
+  done <<<"${APERTURE_CHECK:-}"
+  [ -z "$closed" ] || say "SYS worked again for ${closed#, }: each has a random password now, which nobody knows. TO DO: restart the container, which gives them IRIS_PASSWORD"
+  [ -z "$open" ] || warn_in_force "${open#, }"
 }
 
 no_web_server() { grep -qx 'WebServer=0' "$instance/iris.cpf"; } # so no gateway here either
@@ -144,55 +266,56 @@ gateway_answers() { # times
 # Whether the gateway shows that SYS is not CSPSystem's password any more: it gets through to IRIS with
 # the one in its CSP.ini, which is another (in clear, or "]]]" and Base64), and IRIS refuses a sign-in
 # with SYS (401; it would be 403, for want of a role).
-gateway_rules_out_sys() { # CSP.ini
-  gateway_answers 60 && [ -r "$1" ] && ! grep -qE '^Password=(SYS|]]]U1lT)[[:space:]]*$' "$1" &&
+gateway_rules_out_sys() {
+  gateway_answers 60 && [ -r "$ini" ] && ! gateway_has_sys &&
     [ "$(status "Authorization: Basic $(printf CSPSystem:SYS | base64)")" = 401 ]
 }
 
 gateway() {
-  local given="$data/.aperture-gateway-password" ini="$instance/csp/bin/CSP.ini" sys
-  local who="CSPSystem, the account of the container's Web Gateway" why='instead of SYS'
+  local sys why='instead of SYS'
   sys=$(takes_sys CSPSystem)
   # A hardened IRIS asks for a password at its terminal too, so no session answers and none can change
   # anything. The gateway answers there instead.
-  if [ -z "$sys" ] && gateway_rules_out_sys "$ini"; then sys=0; fi
+  if [ -z "$sys" ] && gateway_rules_out_sys; then sys=0; fi
   if [ "$sys" = 0 ]; then
     # Somebody's own password, and theirs to look after, unless it was given here.
-    if [ ! -e "$given" ] || gateway_answers 60; then return; fi
+    if [ ! -e "$gateway_record" ] || grep -qx own "$gateway_record" || gateway_answers 60; then return; fi
     why='because the gateway did not get through to IRIS with the one before'
   fi
   # At its start IRIS puts a file of its own in the place of one it may not write, but not of a mounted one.
   if [ -e "$ini" ] && [ ! -w "$ini" ]; then
-    say "$who, keeps its password, because IRIS cannot write a new one into $ini. Make that file writable and restart the container"
+    say "$gateway_account, keeps its password, because IRIS cannot write a new one into $ini. Make that file writable and restart the container"
   elif [ -n "$sys" ]; then
     # A second time when the first new password did not reach the gateway.
-    touch "$given"
+    write_record "$gateway_record" given
     for _ in 1 2; do
       randomise CSPSystem || break
       reload_gateway
       if gateway_answers 20; then
-        say "$who, has a new random password $why"
+        say "$gateway_account, has a new random password $why"
         return
       fi
     done
     sys=$(takes_sys CSPSystem)
   fi
-  [ "$sys" = 0 ] || warn_in_force "$who"
+  [ "$sys" = 0 ] || warn_in_force "$gateway_account"
   gateway_answers 20 || warn "THE WEB GATEWAY OF THIS CONTAINER DOES NOT GET THROUGH TO IRIS, so the portal does not open. Restart the container: a start gives the gateway another password. If that does not help, look at $ini and at CSP.log beside it"
 }
 
-the_rest() {
-  gateway
-  [ -n "$problem" ] || rm -f "$home/.sys-password-in-force"
-}
+# Read by start.sh, this file only defines the steps.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
-# The people's accounts first: they are the ones that hold roles. A gateway that does not answer can
-# take minutes, and a container told to stop waits for the command iris-main runs, longer than Docker
-# waits before it kills IRIS. So the rest goes on by itself, and writes to the container's log directly.
-accounts
+# A gateway that does not answer can take minutes, and a container told to stop waits for the command
+# iris-main runs, longer than Docker waits before it kills IRIS. So all of this goes on by itself, and
+# writes to the container's log directly.
+once_iris_is_up() {
+  accounts
+  gateway
+  [ -n "$problem" ] || rm -f "$sign"
+}
 if { : >>"${APERTURE_LOG:-}"; } 2>/dev/null; then
-  the_rest </dev/null >>"$APERTURE_LOG" 2>&1 &
+  once_iris_is_up </dev/null >>"$APERTURE_LOG" 2>&1 &
 else
-  the_rest
+  once_iris_is_up
 fi
 exit 0
