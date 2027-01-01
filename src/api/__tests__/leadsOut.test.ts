@@ -113,4 +113,20 @@ describe('a name that leads a request out of its API', () => {
     );
     expect(['..', '%2E.', 'a/..', '..;x', '..%3Bx', '..?x', '..#x'].filter((s) => !leadsOut(s))).toEqual([]);
   });
+
+  it('refuses what is too long, or encoded too often, to be sure, and at once', () => {
+    const times = (n: number, text: string) => text.replace(/%/g, `%${'25'.repeat(n)}`);
+    // One layer of encoding per round, and a name that is checked to its end.
+    for (const n of [0, 1, 4]) {
+      expect(leadsOut(times(n, 'x%2F..%2Fy')), String(n)).toBe(true);
+      expect(leadsOut(times(n, 'My%2FProduction')), String(n)).toBe(false);
+    }
+    const started = performance.now();
+    expect(leadsOut(times(50, 'My%2FProduction'))).toBe(true);
+    expect(leadsOut(`%${'25'.repeat(100_000)}`)).toBe(true);
+    expect(leadsOut('a'.repeat(1_000_000))).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
+    // As long as a name can be: 255 characters of four bytes, each byte as "%25xx".
+    expect(leadsOut(encodeURIComponent(encodeURIComponent('\u{1F600}'.repeat(255))))).toBe(false);
+  });
 });
