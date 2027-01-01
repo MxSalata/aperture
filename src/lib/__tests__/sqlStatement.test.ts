@@ -45,6 +45,18 @@ describe('what a statement does', () => {
     expect(classifyStatement('SELECT TOP 100 * FROM "Sample"."Person"')).toMatchObject({ read: true });
     // A plan runs nothing.
     expect(classifyStatement('EXPLAIN SELECT Sample.Purge()')).toMatchObject({ read: true });
+    expect(classifyStatement('EXPLAIN ALT SELECT Purge()')).toMatchObject({ read: true, keyword: 'EXPLAIN' });
+  });
+
+  it('judges an EXPLAIN STAT by its statement, which IRIS runs', () => {
+    for (const sql of [
+      'EXPLAIN STAT SELECT Purge()',
+      'explain alt stat select Sample.Purge()',
+      'EXPLAIN STAT DELETE FROM t',
+    ])
+      expect(classifyStatement(sql)).toMatchObject({ read: false, keyword: 'EXPLAIN' });
+    expect(classifyStatement('EXPLAIN STAT SELECT UPPER(Name) FROM stat')).toMatchObject({ read: true });
+    expect(classifyStatement('EXPLAIN SELECT Purge() AS stat')).toMatchObject({ read: true });
   });
 
   it.each([
@@ -82,6 +94,12 @@ describe('what a statement does', () => {
     "SELECT x FROM JSON_TABLE('[1]', '$' COLUMNS (x VARCHAR(5) PATH '$'))",
     'WITH x (a, b) AS (SELECT 1, 2), "y" (c) AS (SELECT 3) SELECT a FROM x, "y"',
     'SELECT VECTOR_COSINE(v, TO_VECTOR(?, DOUBLE, 3)) FROM Sample.V ORDER BY (1)',
+    "SELECT Name FROM Sample.Person WHERE FOR SOME %ELEMENT(Tags) (%VALUE = 'red')",
+    'SELECT Name FROM %PARALLEL (SELECT Name FROM Sample.Person) UNION ALL %PARALLEL (SELECT Name FROM Sample.Pet)',
+    'SELECT p.Name FROM %NOFLATTEN %FULL (SELECT Name FROM Sample.Person) AS p, %INORDER (Sample.Pet)',
+    'SELECT XMLELEMENT("a", XMLATTRIBUTES(Name AS n), Age) FROM Sample.Person',
+    "SELECT Name FROM Sample.Person WHERE Name LIKE 'a' ESCAPE ('!') OR City %INLIST ? SIZE ((10)) FETCH FIRST (5) ROWS ONLY",
+    'SELECT CAST(a AS CHARACTER VARYING(5)), CONVERT(CHAR VARYING(5), b), CONVERT(INTEGER(4), c), CONVERT(DATETIME(3), d) FROM Sample.T',
   ])('takes what IRIS brings along for a read: %s', (sql) => {
     expect(classifyStatement(sql)).toMatchObject({ read: true });
   });

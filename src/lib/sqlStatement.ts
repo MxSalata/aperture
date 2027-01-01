@@ -7,7 +7,7 @@
  * a SELECT) is a read; everything else, a CALL included (a procedure may write), is a change. So is a
  * SELECT that calls a stored function (`%iKnow_Objects.DeleteDomain(1)`): IRIS runs SqlProc class methods
  * as such, and some write. Without a schema, IRIS looks for it in the default one: every name that is none
- * of IRIS's own (`BUILT_IN`) counts as a stored function.
+ * of IRIS's own (`BUILT_IN`) counts as a stored function. An EXPLAIN STAT runs its statement, and is judged by it.
  */
 export interface StatementKind {
   read: boolean;
@@ -70,9 +70,10 @@ export function stripSql(sql: string): string {
 }
 
 /**
- * The functions of IRIS's own SQL, and the other words of a query that a bracket can follow. Names of stored
- * functions they cannot be: IRIS 2026.2 and 2026.3 look for no stored function of these names, as they do
- * for every other (SQLCODE -359). So it is with every name that begins with a "$".
+ * The functions of IRIS's own SQL, and the other words of a query that a bracket can follow. For most of them
+ * IRIS 2026.2 and 2026.3 look for no stored function, as they do for every other name (SQLCODE -359); so it is
+ * with every name that begins with a "$". About 25, such as LOG, CONCAT or WEEK, run a stored function where
+ * somebody made one of that name: they count as IRIS's own here.
  */
 const BUILT_IN = new Set(
   `ABS ACOS ASCII ASIN ATAN ATAN2 AVG CAST CEILING CHAR CHARACTER_LENGTH CHARINDEX CHAR_LENGTH COALESCE CONCAT
@@ -89,17 +90,21 @@ const BUILT_IN = new Set(
   %ALPHAUP %BITMAPCHUNK %CHUNK %COLLATE %DLIST %EXACT %EXTERNAL %INTERNAL %MINUS %MVR %OBJECT %ODBCIN %ODBCOUT
   %OID %PLUS %SIMILARITY %SQLSTRING %SQLUPPER %STRING %TRUNCATE %UPPER %VHASH
 
-  ALL AND ANY AS BETWEEN BY CASE DISTINCT ELSE EXCEPT EXISTS FROM HAVING IN INTERSECT IS JOIN LIKE NOT ON OR SELECT
-  SOME THEN TOP UNION USING VALUES WHEN WHERE WITH %AFTERHAVING %ALLINDEX %FOREACH %IGNOREINDEX %INLIST %MATCHES
-  %NOINDEX %STARTSWITH CHARACTER DEC DECIMAL DOUBLE FLOAT NCHAR NUMERIC TIME VARCHAR`.split(/\s+/),
+  ALL AND ANY AS BETWEEN BY CASE DISTINCT ELSE ESCAPE EXCEPT EXISTS FIRST FROM HAVING IN INTERSECT IS JOIN LIKE NEXT
+  NOT ON OR SELECT SOME THEN TOP UNION USING VALUES WHEN WHERE WITH %AFTERHAVING %ALLINDEX %FOREACH %FULL %IGNOREINDEX
+  %INLIST %INORDER %MATCHES %NOFLATTEN %NOINDEX %NOMERGE %NOREDUCE %NOSVSO %NOTOPOPT %NOUNIONOROPT %PARALLEL
+  %STARTSWITH %STARTTABLE CHARACTER DEC DECIMAL DOUBLE FLOAT NCHAR NUMERIC TIME VARCHAR VARYING`.split(/\s+/),
 );
 /** Words that a stored function could be named after, but that stand before a bracket in a query of IRIS's. */
-const CLAUSES = new Set(['COLUMNS', 'JSON_TABLE', 'LATERAL', 'LIMIT', 'OFFSET', 'OVER']);
+const CLAUSES = new Set(
+  'COLUMNS JSON_TABLE LATERAL LIMIT OFFSET OVER SIZE XMLATTRIBUTES %ELEMENT %INSET %PATTERN'.split(' '),
+);
 
 /** A name as IRIS takes it, or a delimited one, which `stripSql` leaves as `""`. */
 const NAME = '(?:""|[\\p{L}_%$@#][\\p{L}\\p{N}_%$@#]*)';
 /** Types with a length that are no words of IRIS's SQL: `CONVERT(VARBINARY(5), x)`, but `{fn CONVERT(f(1), ...)}`. */
-const TYPE = '(?:N?VARCHAR2?|(?:VAR)?BINARY|NUMBER|TIMESTAMP|DATETIME2)\\s*\\(';
+const TYPE =
+  '(?:N?VARCHAR2?|(?:VAR)?BINARY|NUMBER|TIMESTAMP|DATETIME2?|(?:BIG|SMALL|TINY)?INT|INTEGER|BIT|(?:SMALL)?MONEY|REAL|TEXT|IMAGE|SYSNAME|UNIQUEIDENTIFIER)\\s*\\(';
 /** `name (`, with what tells of the name: the dot behind its schema, or the CAST or CONVERT it is a type in. */
 const CALL = new RegExp(`(?:(\\.)\\s*|\\b(AS\\s+|CONVERT\\s*\\(\\s*(?=${TYPE})))?(${NAME})\\s*\\(`, 'giu');
 /** The columns of a common table expression: `WITH t (a, b) AS (`. */
@@ -121,7 +126,12 @@ export function classifyStatement(sql: string): StatementKind {
   const words = text.toUpperCase().match(/[A-Z_%]+/g) ?? [];
   const first = words[0] ?? '';
   if (!first) return { read: false, keyword: '' };
-  if (first === 'EXPLAIN') return { read: true, keyword: first };
+  if (first === 'EXPLAIN') {
+    // EXPLAIN only plans its statement, but with the word STAT it runs it, for the figures.
+    const [options] = /^EXPLAIN\s+(?:(?:ALT|STAT)\b\s*)*/i.exec(text) ?? [''];
+    const run = /\bSTAT\b/i.test(options) && classifyStatement(text.slice(options.length));
+    return run && !run.read ? { ...run, keyword: first } : { read: true, keyword: first };
+  }
   // A CTE reads unless the statement it feeds writes.
   const writes = first === 'WITH' && words.find((w) => ['INSERT', 'UPDATE', 'DELETE'].includes(w));
   if (writes) return { read: false, keyword: writes, effect: EFFECTS[writes] };

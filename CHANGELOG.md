@@ -19,7 +19,7 @@
 
 **Sessions**
 
-- **A page loaded twice in quick succession keeps its session.** When the session's token was just being renewed, the second load ended
+- **A page loaded twice within half a second keeps its session.** When the session's token was just being renewed, the second load ended
   it with "Your session expired". After a longer pause a reload can take up to half a second more.
 - **A renewal of the session that gets no answer no longer signs you out.** The page says that the instance did not answer, and the next
   request asks again. If IRIS had renewed the session after all, it is ended on both sides.
@@ -27,7 +27,7 @@
 **Safety**
 
 - **A SELECT that calls a stored function without naming its schema is asked about,** and refused in a read-only tab, as one that names
-  it already was.
+  it already was. So is an `EXPLAIN STAT` of one: IRIS runs the statement for its figures.
 - **The Activity screen shows only your own account's audit records as the evidence of a change,** and no longer a record of somebody
   reading the audit log.
 - A name in a link that is very long, or encoded many times over, is refused at once. It could hold the tab for a quarter of a minute.
