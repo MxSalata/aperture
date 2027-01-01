@@ -108,6 +108,8 @@ export interface SchemaWalk {
 
 /** Enough for every schema of the SysAdmin API several times over (`openapi.test.ts`). */
 export const SCHEMA_NODES = 2_000;
+/** How many characters of an example, a default or an enum's member count as one more node. */
+const NODE_CHARACTERS = 50;
 const newWalk = (): SchemaWalk => ({ left: SCHEMA_NODES, open: new Set() });
 
 /** Flatten `$ref` and `allOf` into a single object schema (one level of nesting per call site). */
@@ -186,15 +188,24 @@ export function exampleFromSchema(
   return value;
 }
 
+/** A value the description gives, which the walk pays for by its size; null when that is more than is left. */
+function given(value: unknown, walk: SchemaWalk): unknown {
+  walk.left -= Math.floor((JSON.stringify(value)?.length ?? 0) / NODE_CHARACTERS);
+  return walk.left < 0 ? null : value;
+}
+
 /** The value for a schema whose `$ref` and `allOf` are resolved. */
 function exampleOf(doc: OpenApiDoc, s: JsonSchema, seed: number, depth: number, walk: SchemaWalk): unknown {
   // An enum bounds the value: vary which member is chosen, never its text ("Normal2").
   if (s.enum?.length)
-    return seed === 0 && s.example !== undefined && s.enum.includes(s.example)
-      ? s.example
-      : s.enum[seed % s.enum.length];
+    return given(
+      seed === 0 && s.example !== undefined && s.enum.includes(s.example)
+        ? s.example
+        : s.enum[seed % s.enum.length],
+      walk,
+    );
   if (s.example !== undefined && !(s.type === 'object' && s.properties)) {
-    return varyExample(s.example, seed);
+    return given(varyExample(s.example, seed), walk);
   }
   if (s.oneOf || s.anyOf) {
     const options = (s.oneOf ?? s.anyOf)!;
@@ -205,7 +216,7 @@ function exampleOf(doc: OpenApiDoc, s: JsonSchema, seed: number, depth: number, 
     case 'string':
       if (s.format === 'date-time') return '2026-09-16 12:00:00';
       if (s.format === 'password') return '';
-      return s.default !== undefined ? String(s.default) : '';
+      return s.default !== undefined ? given(String(s.default), walk) : '';
     case 'integer':
     case 'number':
       return s.default !== undefined ? Number(s.default) : (seed * 7) % 100;
@@ -224,7 +235,10 @@ function exampleOf(doc: OpenApiDoc, s: JsonSchema, seed: number, depth: number, 
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(s.properties)) {
         if (walk.left <= 0) break;
-        if (v.readOnly && depth > 0) continue;
+        if (v.readOnly && depth > 0) {
+          walk.left--; // left out, and read all the same
+          continue;
+        }
         out[k] = exampleFromSchema(doc, v, { seed, depth: depth + 1, walk });
       }
       return out;

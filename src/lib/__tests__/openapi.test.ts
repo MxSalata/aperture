@@ -95,6 +95,31 @@ describe('a description that somebody else wrote', () => {
     inTime(() => exampleFromSchema(doc({}), deep));
   });
 
+  it('counts how much an example holds, so that one named hundreds of times does not fill the memory', () => {
+    const big = Array.from({ length: 20_000 }, (_, i) => i);
+    const many = Object.fromEntries(
+      Array.from({ length: 500 }, (_, i) => [`p${i}`, { $ref: '#/components/schemas/Big' }]),
+    );
+    const named = { type: 'object', properties: many };
+    for (const Big of [
+      { type: 'array', example: big },
+      { enum: [big] },
+      { type: 'string', default: 'x'.repeat(100_000) },
+      // Left out of an example, and read each time all the same
+      {
+        type: 'object',
+        properties: Object.fromEntries(big.map((n) => [`r${n}`, { type: 'string', readOnly: true }])),
+      },
+    ]) {
+      const doc = { components: { schemas: { Big } } } as unknown as OpenApiDoc;
+      const walk = { left: SCHEMA_NODES, open: new Set<string>() };
+      expect(JSON.stringify(exampleFromSchema(doc, named as JsonSchema, { walk })).length).toBeLessThan(
+        50 * SCHEMA_NODES,
+      );
+      expect(walk.left).toBeLessThanOrEqual(0);
+    }
+  });
+
   it('ends where "allOf" leads back to itself or doubles at each level', () => {
     const d = doc({
       Self: { allOf: [ref('Self'), { properties: { Id: { type: 'integer', default: 7 } } }] },
