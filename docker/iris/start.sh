@@ -5,6 +5,7 @@
 # that IRIS_PASSWORD_FILE names, the image's accounts get it before any port answers, at the
 # container's first start (apply-password.sh; restarts keep the passwords changed since). Without
 # one they keep the demonstration password SYS the image was built with, and the log warns of it.
+# SYS itself counts as none: whoever asks for it gets it, and the warning.
 #
 # What runs in IRIS runs as the same user as this script and can read the environment of its
 # processes, the container's first one included. So this script runs twice in the same process: the
@@ -20,6 +21,7 @@ if [ -z "${APERTURE_STAGE:-}" ]; then
     { IFS= read -r -n 1024 password <"$IRIS_PASSWORD_FILE"; } 2>/dev/null
     password=${password%$'\r'}
   fi
+  [ "$password" != SYS ] || APERTURE_STAGE=without-password
   unset IRIS_PASSWORD IRIS_PASSWORD_FILE
   exec 3< <(printf '%s\0' "$password")
   export APERTURE_STAGE
@@ -42,7 +44,7 @@ rm -f "$instance/httpd/logs/httpd.pid"
 
 if [ "$stage" = without-password ]; then
   rm -f "$sign"
-  echo "Aperture image: WARNING: IRIS_PASSWORD is not set, so the accounts have the published password SYS unless it was changed in IRIS. Set one for anything but a try-out"
+  echo "Aperture image: WARNING: IRIS_PASSWORD is not set, or is SYS itself, so the accounts have the published password SYS unless it was changed in IRIS. Set one for anything but a try-out"
   exec "${main[@]}"
 fi
 # The sign that makes the health check fail. It stands from here until apply-password.sh has done all of its

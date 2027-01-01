@@ -48,16 +48,25 @@ warn_in_force() { # accounts
   warn "THE PUBLISHED PASSWORD SYS MAY STILL WORK for $1. Close the ports, or change the password in IRIS now"
 }
 
-# Each session reads one statement per line. Its answers are lines that begin with "@@".
-in_iris() { iris session IRIS -U %SYS $bypass 2>&1; }
+# Each session reads one statement per line. Its answers are lines that begin with "@@". What it is given
+# comes as Base64 in APERTURE_ACCOUNT and APERTURE_PASSWORD and is in given() afterwards: in single-user
+# mode IRIS takes each byte of its environment for a letter, and otherwise it decodes UTF-8. Bytes that are
+# no UTF-8 stay a letter each, as Latin-1 has them.
+in_iris() {
+  {
+    echo 'For n="ACCOUNT","PASSWORD" Set raw=$System.Encryption.Base64Decode($System.Util.GetEnviron("APERTURE_"_n)),given(n)=$ZConvert(raw,"I","UTF8")  Set:$ZConvert(given(n),"O","UTF8")'"'"'=raw given(n)=raw'
+    cat
+  } | iris session IRIS -U %SYS $bypass 2>&1
+}
+encoded() { printf '%s' "$1" | base64 -w 0; }
 
 # Whether the account's password is SYS: "@@takes-sys 1" or 0. By its stored hash, which is right for
 # an account that is locked or disabled for now too and counts as no failed sign-in; by a sign-in
 # when there is no hash to compare. No answer when IRIS cannot read its accounts; 0 for one that is not
 # there (error 838). In a session of its own, because a Login makes it that user's.
 takes_sys() {
-  APERTURE_ACCOUNT="$1" in_iris <<'OBJECTSCRIPT' | sed -n 's/.*@@takes-sys \([01]\).*/\1/p'
-Set u=$System.Util.GetEnviron("APERTURE_ACCOUNT"),is="",o=""
+  APERTURE_ACCOUNT="$(encoded "$1")" in_iris <<'OBJECTSCRIPT' | sed -n 's/.*@@takes-sys \([01]\).*/\1/p'
+Set u=given("ACCOUNT"),is="",o=""
 Try { Set o=##class(Security.Users).%OpenId($ZConvert(u,"L")),is=($System.Encryption.PBKDF2("SYS",o.PasswordHashWorkFactor,o.Salt,$Length(o.Password),$Extract(o.PasswordHashAlgorithm,4,*))=o.Password) } Catch e { Set is="" }
 If $IsObject(o) { Set:is="" is=''$System.Security.Login(u,"SYS") } ElseIf '##class(Security.Users).Exists(u,,.sc),$System.Status.GetErrorCodes(sc)=838 { Set is=0 }
 Write:is'="" !,"@@takes-sys ",is,!
@@ -67,8 +76,8 @@ OBJECTSCRIPT
 
 # 32 characters: 28 random ones, and one of each kind that password rules ask for.
 randomise() {
-  APERTURE_ACCOUNT="$1" in_iris <<'OBJECTSCRIPT' | grep -q '@@randomised'
-Kill p  Set p("Password")=$Translate($System.Encryption.Base64Encode($System.Encryption.GenCryptRand(21)),"+/=","xyz")_"aZ7.",p("ChangePassword")=0,sc=##class(Security.Users).Modify($System.Util.GetEnviron("APERTURE_ACCOUNT"),.p)  Kill p  If sc Write !,"@@randomised",!
+  APERTURE_ACCOUNT="$(encoded "$1")" in_iris <<'OBJECTSCRIPT' | grep -q '@@randomised'
+Kill p  Set p("Password")=$Translate($System.Encryption.Base64Encode($System.Encryption.GenCryptRand(21)),"+/=","xyz")_"aZ7.",p("ChangePassword")=0,sc=##class(Security.Users).Modify(given("ACCOUNT"),.p)  Kill p  If sc Write !,"@@randomised",!
 Halt
 OBJECTSCRIPT
 }
@@ -124,20 +133,21 @@ reach_single_user() {
   stop_iris bypass && recover && start_single_user
 }
 
-# Gives the accounts the password, and prints what came of it for each. The rules are asked first: for some
-# accounts, irisowner for one, Modify takes a password that they refuse, an empty one too.
+# Gives the accounts the password, and prints what came of it for each, by its place in the list. The rules
+# are asked first: for some accounts, irisowner for one, Modify takes a password that they refuse, an empty
+# one too.
 set_passwords() { # accounts, one per line
-  APERTURE_ACCOUNTS="$1" APERTURE_PASSWORD="$password" in_iris <<'OBJECTSCRIPT'
-Set pw=$System.Util.GetEnviron("APERTURE_PASSWORD"),list=$System.Util.GetEnviron("APERTURE_ACCOUNTS")
-For i=1:1:$Length(list,$Char(10)) { Set u=$Piece(list,$Char(10),i)  If '##class(Security.Users).Exists(u,,.sc),$System.Status.GetErrorCodes(sc)=838 { Write !,"@@absent ",u,!  Continue }  Kill p  Set p("Password")=pw,p("ChangePassword")=0,sc=$System.Security.ValidatePassword(pw,u)  Try { Set:sc sc=##class(Security.Users).Modify(u,.p) } Catch e { Set sc=e.AsStatus() }  If sc { Write !,"@@set ",u,! } Else { Write !,"@@why ",u,": ",$System.Status.GetOneErrorText(sc,1),! } }
-Kill pw,p
+  APERTURE_ACCOUNT="$(encoded "$1")" APERTURE_PASSWORD="$(encoded "$password")" in_iris <<'OBJECTSCRIPT'
+Set pw=given("PASSWORD"),list=given("ACCOUNT")
+For i=1:1:$Length(list,$Char(10)) { Set u=$Piece(list,$Char(10),i)  If '##class(Security.Users).Exists(u,,.sc),$System.Status.GetErrorCodes(sc)=838 { Write !,"@@absent ",i,!  Continue }  Kill p  Set p("Password")=pw,p("ChangePassword")=0,sc=$System.Security.ValidatePassword(pw,u)  Try { Set:sc sc=##class(Security.Users).Modify(u,.p) } Catch e { Set sc=e.AsStatus() }  If sc { Write !,"@@set ",i,! } Else { Write !,"@@why ",i,": ",$System.Status.GetOneErrorText(sc,1),! } }
+Kill given,raw,pw,p
 Halt
 OBJECTSCRIPT
 }
 
 # Returns only when the ports may open; otherwise the container ends with the status.
 before_the_ports() {
-  local todo answers account took=0 finished='' closed='' own='' open='' gateway='' why='' stop=''
+  local todo answers='' account n=0 refusal refusals='' took=0 finished='' closed='' own='' open='' gateway='' why='' stop=''
   remove_recovery
   todo=$(accounts_to_do)
   if [ -z "$todo" ]; then
@@ -162,10 +172,13 @@ before_the_ports() {
   [ -z "$todo" ] || answers=$(set_passwords "$todo")
   while IFS= read -r account; do
     if [ -z "$account" ]; then continue; fi
-    if grep -qxF -e "@@set $account" -e "@@absent $account" <<<"$answers"; then
+    n=$((n + 1))
+    if grep -qxE "@@(set|absent) $n" <<<"$answers"; then
       finished+="$account"$'\n'
       continue
     fi
+    refusal=$(sed -n "s/^@@why $n: //p" <<<"$answers")
+    [ -z "$refusal" ] || refusals+="Aperture image: IRIS_PASSWORD not set for $account: $refusal"$'\n'
     case "$(takes_sys "$account")" in
       0) own="$own, $account" ;;
       1) if randomise "$account"; then closed="$closed, $account"; else open="$open, $account"; fi ;;
@@ -196,7 +209,7 @@ before_the_ports() {
   [ "$took" = 0 ] || say "IRIS_PASSWORD is the password of $took of the image's accounts"
   [ "$gateway" != given ] || say "$gateway_account, has a new random password instead of SYS"
   [ -n "$closed$own" ] || return 0
-  sed -n 's/^@@why /Aperture image: IRIS_PASSWORD not set for /p' <<<"$answers"
+  printf '%s' "$refusals"
   [ -z "$closed" ] || say "the demonstration password SYS was switched off for ${closed#, }: each has a random password now, which nobody knows"
   [ -z "$own" ] || say "SYS does not work for ${own#, }: the password set earlier stays"
   say "TO DO: choose an IRIS_PASSWORD that IRIS takes (by default 3 to 255 letters, digits and punctuation) and start a container with it (with Compose: change .env, then docker compose up -d)"
