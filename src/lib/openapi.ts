@@ -96,18 +96,42 @@ export function schemaName(ref: string | undefined): string | undefined {
   return ref?.split('/').pop();
 }
 
+/**
+ * What one walk through a description may still read, and the `$ref`s it is inside of. A description comes
+ * from whoever wrote the REST service: one that refers to itself ten times over, or a few levels that each
+ * name the next one ten times, would otherwise hold the tab for ever.
+ */
+export interface SchemaWalk {
+  left: number;
+  open: Set<string>;
+}
+
+/** Enough for every schema of the SysAdmin API several times over (`openapi.test.ts`). */
+export const SCHEMA_NODES = 2_000;
+const newWalk = (): SchemaWalk => ({ left: SCHEMA_NODES, open: new Set() });
+
 /** Flatten `$ref` and `allOf` into a single object schema (one level of nesting per call site). */
-export function resolveSchema(doc: OpenApiDoc, schema: JsonSchema | undefined): JsonSchema {
-  if (!schema) return {};
+export function resolveSchema(
+  doc: OpenApiDoc,
+  schema: JsonSchema | undefined,
+  walk: SchemaWalk = newWalk(),
+): JsonSchema {
+  if (!schema || walk.left <= 0) return {};
+  const ref = schema.$ref;
   const base = deref(doc, schema);
   if (base.allOf) {
+    // Part of itself: it adds nothing that is not there already.
+    if (ref && walk.open.has(ref)) return {};
+    if (ref) walk.open.add(ref);
     const merged: JsonSchema = { type: 'object', properties: {}, required: [] };
     for (const part of base.allOf) {
-      const r = resolveSchema(doc, part);
+      const r = resolveSchema(doc, part, walk);
+      walk.left -= 1 + Object.keys(r.properties ?? {}).length;
       Object.assign(merged.properties!, r.properties ?? {});
       merged.required!.push(...(r.required ?? []));
       if (r.description && !merged.description) merged.description = r.description;
     }
+    if (ref) walk.open.delete(ref);
     return merged;
   }
   return base;
@@ -139,18 +163,31 @@ interface ExampleOptions {
   /** Index used to vary list items. */
   seed?: number;
   depth?: number;
+  /** Shared with other examples, when many are made of one description. */
+  walk?: SchemaWalk;
 }
 
-/** Produce a plausible value for a schema, preferring the spec's own `example`s. */
+/**
+ * Produce a plausible value for a schema, preferring the spec's own `example`s. A schema inside itself (a
+ * tree, a parent) is null there, or an empty list, and once the walk is spent the rest is left out.
+ */
 export function exampleFromSchema(
   doc: OpenApiDoc,
   schema: JsonSchema | undefined,
   opts: ExampleOptions = {},
 ): unknown {
-  const seed = opts.seed ?? 0;
-  const depth = opts.depth ?? 0;
-  if (!schema || depth > 8) return null;
-  const s = resolveSchema(doc, schema);
+  const { seed = 0, depth = 0, walk = newWalk() } = opts;
+  const ref = schema?.$ref;
+  if (!schema || walk.left-- <= 0 || depth > 8 || (ref && walk.open.has(ref))) return null;
+  const s = resolveSchema(doc, schema, walk);
+  if (ref) walk.open.add(ref);
+  const value = exampleOf(doc, s, seed, depth, walk);
+  if (ref) walk.open.delete(ref);
+  return value;
+}
+
+/** The value for a schema whose `$ref` and `allOf` are resolved. */
+function exampleOf(doc: OpenApiDoc, s: JsonSchema, seed: number, depth: number, walk: SchemaWalk): unknown {
   // An enum bounds the value: vary which member is chosen, never its text ("Normal2").
   if (s.enum?.length)
     return seed === 0 && s.example !== undefined && s.enum.includes(s.example)
@@ -161,7 +198,7 @@ export function exampleFromSchema(
   }
   if (s.oneOf || s.anyOf) {
     const options = (s.oneOf ?? s.anyOf)!;
-    return exampleFromSchema(doc, options[seed % options.length], { seed, depth: depth + 1 });
+    return exampleFromSchema(doc, options[seed % options.length], { seed, depth: depth + 1, walk });
   }
   const type = Array.isArray(s.type) ? s.type[0] : s.type;
   switch (type) {
@@ -175,9 +212,10 @@ export function exampleFromSchema(
     case 'boolean':
       return s.default !== undefined ? Boolean(s.default) : seed % 2 === 0;
     case 'array': {
+      if (s.items?.$ref && walk.open.has(s.items.$ref)) return [];
       const n = depth === 0 ? 3 : 2;
       return Array.from({ length: n }, (_, i) =>
-        exampleFromSchema(doc, s.items, { seed: seed + i, depth: depth + 1 }),
+        exampleFromSchema(doc, s.items, { seed: seed + i, depth: depth + 1, walk }),
       );
     }
     case 'object':
@@ -185,8 +223,9 @@ export function exampleFromSchema(
       if (!s.properties) return s.type === 'object' || !s.type ? {} : null;
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(s.properties)) {
+        if (walk.left <= 0) break;
         if (v.readOnly && depth > 0) continue;
-        out[k] = exampleFromSchema(doc, v, { seed, depth: depth + 1 });
+        out[k] = exampleFromSchema(doc, v, { seed, depth: depth + 1, walk });
       }
       return out;
     }

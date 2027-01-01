@@ -102,6 +102,39 @@ describe('an OpenAPI 2.0 description as routes', () => {
     expect(rPut.body).toBe(put.body);
     expect(rDocs.summary).toBe('Undeclared path parameter');
   });
+
+  it('opens a large description whose schemas refer to themselves in a moment', () => {
+    const self = { $ref: '#/definitions/Node' };
+    const names = [...'abcdefghij'];
+    const levels = Object.fromEntries(
+      Array.from({ length: 9 }, (_, i) => [
+        `L${i}`,
+        {
+          type: 'object',
+          properties: Object.fromEntries(
+            names.map((n) => [n, i < 8 ? { $ref: `#/definitions/L${i + 1}` } : self]),
+          ),
+        },
+      ]),
+    );
+    const body = (name: string) => ({
+      post: { parameters: [{ name: 'body', in: 'body', schema: { $ref: `#/definitions/${name}` } }] },
+    });
+    const started = performance.now();
+    const { routes } = routesOf({
+      definitions: {
+        Node: { type: 'object', properties: Object.fromEntries(names.map((n) => [n, self])) },
+        ...levels,
+      },
+      paths: {
+        '/a': body('Node'),
+        ...Object.fromEntries(Array.from({ length: 2_000 }, (_, i) => [`/b${i}`, body('L0')])),
+      },
+    });
+    expect(performance.now() - started).toBeLessThan(3_000);
+    expect(routes).toHaveLength(2_001);
+    expect(JSON.parse(routes[0].body!)).toEqual(Object.fromEntries(names.map((n) => [n, null])));
+  });
 });
 
 describe('/api/mgmnt', () => {

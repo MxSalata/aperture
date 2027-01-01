@@ -3,7 +3,7 @@ import { useMgmntAuth } from '@/stores/mgmntAuth';
 import { currentSignIn } from '@/stores/signIn';
 import { ApiError } from '@/lib/errors';
 import { instanceUrl } from '@/lib/leadsOut';
-import { exampleFromSchema, type JsonSchema, type OpenApiDoc } from '@/lib/openapi';
+import { exampleFromSchema, SCHEMA_NODES, type JsonSchema, type OpenApiDoc } from '@/lib/openapi';
 import { redactDeep } from '@/lib/redact';
 import { pathParamsOf, type GeneratedRequest } from '@/lib/requestExport';
 
@@ -165,11 +165,25 @@ function paramExample(p: DescribedParam): string | undefined {
   return v === undefined || v === null ? undefined : String(v);
 }
 
+/**
+ * What the example bodies of one description may read together (`SchemaWalk`): all of them are made before
+ * its routes are shown. The ones after that are `{}`.
+ */
+const DESCRIPTION_NODES = 20 * SCHEMA_NODES;
+
 /** The example body of a write: the body parameter's schema, or `{}` when none is declared. */
-function exampleBody(spec: Swagger2, op: DescribedOp, params: DescribedParam[]): string {
+function exampleBody(
+  spec: Swagger2,
+  op: DescribedOp,
+  params: DescribedParam[],
+  budget: { left: number },
+): string {
   const schema =
     params.find((p) => p.in === 'body')?.schema ?? op.requestBody?.content?.['application/json']?.schema;
-  const value = schema ? exampleFromSchema(spec as unknown as OpenApiDoc, schema) : {};
+  const nodes = Math.min(SCHEMA_NODES, budget.left);
+  const walk = { left: nodes, open: new Set<string>() };
+  const value = schema ? exampleFromSchema(spec as unknown as OpenApiDoc, schema, { walk }) : {};
+  budget.left -= nodes - walk.left;
   return JSON.stringify(redactDeep(value && typeof value === 'object' ? value : {}).value, null, 2);
 }
 
@@ -177,6 +191,7 @@ function exampleBody(spec: Swagger2, op: DescribedOp, params: DescribedParam[]):
 export function routesOf(spec: Swagger2): RestDescription {
   const basePath = (spec.basePath ?? '').replace(/\/+$/, '');
   const routes: Route[] = [];
+  const budget = { left: DESCRIPTION_NODES };
   for (const [path, ops] of Object.entries(spec.paths ?? {})) {
     const shared = Array.isArray(ops?.parameters) ? ops.parameters : [];
     for (const [method, op] of Object.entries(ops ?? {})) {
@@ -208,7 +223,7 @@ export function routesOf(spec: Swagger2): RestDescription {
         summary: (op.summary ?? op.description ?? op.operationId ?? '').replace(/\s+/g, ' ').trim(),
         params,
         ...(WRITES.includes(method) || declared.some((p) => p.in === 'body') || op.requestBody
-          ? { body: exampleBody(spec, op, declared) }
+          ? { body: exampleBody(spec, op, declared, budget) }
           : {}),
       });
     }
