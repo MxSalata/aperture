@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.7.7 - Your password from the first moment, and sessions that hold (1 January 2027)
+
+**The Docker image**
+
+- **With `IRIS_PASSWORD` set, the demonstration password `SYS` no longer works for a moment at a container's first start.** IRIS opened
+  its ports one to three seconds before the image had changed the passwords, and in that time `SYS` signed in as an administrator. Now
+  the accounts have their password before any port answers, which makes a first start about five seconds longer. If that step cannot run,
+  the container stops and says why. Data of an older version and of a container that was killed are covered too.
+- **The password no longer stays in the environment of IRIS's processes,** where an account that may run code in IRIS could read it.
+  `docker inspect` still shows `IRIS_PASSWORD`, and so does, for a moment, every `docker exec` and health check. `IRIS_PASSWORD_FILE` takes
+  the password from a file instead; the README says what each of the two leaves in sight.
+- When one account refuses the password, a restart no longer sets it again on the accounts that had taken it, which undid a password
+  changed in IRIS since.
+- **Behind nginx, an answer that comes from IRIS can no longer run as a page of the portal.** Where several instances stand behind one
+  nginx, this makes it harder for one to act in the name of another. They are still for the case that the same people administer them.
+- If you changed the nginx template or the image's start, compare yours with the new one.
+
+**Sessions**
+
+- **A page loaded twice in quick succession keeps its session.** When the session's token was just being renewed, the second load ended
+  it with "Your session expired". After a longer pause a reload can take up to half a second more.
+- **A renewal of the session that gets no answer no longer signs you out.** The page says that the instance did not answer, and the next
+  request asks again. If IRIS had renewed the session after all, it is ended on both sides.
+
+**Safety**
+
+- **A SELECT that calls a stored function without naming its schema is asked about,** and refused in a read-only tab, as one that names
+  it already was.
+- **The Activity screen shows only your own account's audit records as the evidence of a change,** and no longer a record of somebody
+  reading the audit log.
+- A name in a link that is very long, or encoded many times over, is refused at once. It could hold the tab for a quarter of a minute.
+- The description of a REST service whose schemas refer to themselves no longer freezes the tab. Its example body shows such a schema
+  once, and stops there.
+
+**Dependencies:** @tanstack/react-query 5.108.11, @tanstack/react-table 9.3.8; in GitHub's checks actions/setup-node 7.2.0.
+
 ## 1.7.6 - Secrets in productions stay hidden, and easier first steps (30 December 2026)
 
 **Productions**
