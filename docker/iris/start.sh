@@ -20,6 +20,11 @@ if [ -z "${APERTURE_STAGE:-}" ]; then
     APERTURE_STAGE=with-password password=''
     { IFS= read -r -n 1024 password <"$IRIS_PASSWORD_FILE"; } 2>/dev/null
     password=${password%$'\r'}
+    # The mark that Windows puts first: of UTF-8 it goes; of UTF-16, which this does not read, no password is left.
+    case $password in
+      $'\xef\xbb\xbf'*) password=${password#$'\xef\xbb\xbf'} ;;
+      $'\xff\xfe'* | $'\xfe\xff'*) password='' ;;
+    esac
   fi
   [ "$password" != SYS ] || APERTURE_STAGE=without-password
   unset IRIS_PASSWORD IRIS_PASSWORD_FILE
