@@ -164,7 +164,14 @@ On throwaway containers of 2026.2, in
 - **The container's Web Gateway goes on when its account `CSPSystem` gets another password, once Apache has restarted
   gracefully.** IRIS writes the new password into the gateway's `CSP.ini` itself, but the gateway reads that file only
   when Apache starts or restarts; until then every new connection of the gateway is refused, and the browser gets HTTP 500.
-  `docker/iris/apply-password.sh` does both, and `scripts/live/refused-password.sh` checks it.
+  So `docker/iris/apply-password.sh` changes it before Apache runs, or restarts Apache when it has to change it later;
+  `scripts/live/refused-password.sh` checks it.
+- **IRIS opens its ports before a command of `iris-main --after` runs, so `SYS` worked at every first start.** In ten
+  first starts of 1.7.6 with `IRIS_PASSWORD`, `SYS` signed in on the superserver in all ten and on the web server in
+  five. Now the passwords are set in IRIS's single-user mode, which opens no port: no sign-in with `SYS` in ten first
+  starts (`scripts/live/first-start.sh` tries both ports from before IRIS starts).
+- **After a kill, IRIS's journal undoes a password that was set in single-user mode**, at the next full start. So such
+  data are recovered first, with the superserver on the loopback address only and no web server.
 - **A gateway without that password does not recover by itself.** When the password in `CSP.ini` was not the one in IRIS,
   or the file was mounted read-only, the gateway answered HTTP 500 after every start, and the container counted as
   healthy. So the start now asks the gateway, and repairs it or says so.
