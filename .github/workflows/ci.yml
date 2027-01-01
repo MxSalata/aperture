@@ -337,7 +337,7 @@ jobs:
       - name: A refused IRIS_PASSWORD switches SYS off, and a valid one signs in afterwards
         run: bash scripts/live/refused-password.sh aperture-iris:local
       - name: SYS signs in at no moment of a first start with IRIS_PASSWORD, and every given password does
-        run: bash scripts/live/first-start.sh aperture-iris:local new characters sys
+        run: bash scripts/live/first-start.sh aperture-iris:local new characters sys empty
       - name: Publish the checked image
         if: github.event_name == 'push'
         run: |
