@@ -37,12 +37,12 @@ RUN iris start IRIS \
  && iris session IRIS < init.script \
  && iris stop IRIS quietly
 
-# IRIS starts as the base image starts it (tini, then iris-main, with the container's options);
-# start.sh adds the step that applies IRIS_PASSWORD, when it is set, once IRIS is up at the
-# container's first start.
+# IRIS starts as the base image starts it (tini, then iris-main, with the container's options).
+# start.sh is the container's first process before tini, because it has to take IRIS_PASSWORD out of
+# that process's environment; it gives the accounts the password before IRIS opens a port.
 # The base image's own health check, and unhealthy when apply-password.sh could not switch SYS off or
 # the Web Gateway does not answer after it (start.sh).
 HEALTHCHECK --interval=60s --timeout=10s --start-period=60s --retries=3 \
   CMD test ! -e /home/irisowner/aperture/.sys-password-in-force && /irisHealth.sh
 
-ENTRYPOINT ["/tini", "--", "/home/irisowner/aperture/start.sh"]
+ENTRYPOINT ["/home/irisowner/aperture/start.sh"]

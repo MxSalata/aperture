@@ -22,11 +22,10 @@ logged() { # grep's options and pattern
   log=$(docker logs "$name" 2>&1)
   grep -q "$@" <<<"$log"
 }
-# Asks again while the gateway has no connection to IRIS (500): it restarts once its account has
-# another password, which takes a second or two.
+# Asks again while IRIS is not up yet, or the gateway has no connection to it (500).
 status() { # PASSWORD [ACCOUNT]
   local code
-  for _ in $(seq 15); do
+  for _ in $(seq 60); do
     code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -u "${2:-_SYSTEM}:$1" "$base" || true)
     case $code in 000 | 5??) sleep 1 ;; *) break ;; esac
   done
@@ -39,6 +38,13 @@ gateway_account() { # CSPSystem holds no role: IRIS answers 403 when SYS is its 
 }
 healthy() { # what the image's own health check says now
   docker exec "$name" sh -c "$(docker inspect -f '{{index .Config.Healthcheck.Test 1}}' "$name")" >/dev/null
+}
+until_healthy() {
+  for _ in $(seq 120); do
+    if healthy; then return; fi
+    sleep 1
+  done
+  fail "$1"
 }
 trap 'cleanup; rm -f "$own_ini"' EXIT
 cleanup
@@ -63,17 +69,20 @@ prepare
 
 valid=$(openssl rand -hex 12)
 refused=$(openssl rand -hex 1) # 2 characters: too short for the default rules of every version
-gateway_step="CSPSystem, the account" # the last thing a start does, when that account has SYS
+gateway_step="CSPSystem, the account" # what a start says when it gave that account another password
 start "$refused" "$gateway_step"
 for password in SYS "$refused"; do
   code=$(status "$password")
   [ "$code" = 401 ] || fail "after a refused password, _SYSTEM answers $code instead of 401"
 done
 logged "SYS was switched off for" || fail "the log does not say that SYS was switched off"
-docker logs "$name" 2>&1 | grep "Aperture image" | tail -n 1 | grep -q "$gateway_step" ||
-  fail "the accounts with a role kept SYS until the gateway's account was done"
+logged "Starting InterSystems IRIS instance" || fail "the log does not say when IRIS started"
+before=$(docker logs "$name" 2>&1 | sed '/Starting InterSystems IRIS instance/,$d')
+if ! grep -q "SYS was switched off for" <<<"$before" || ! grep -q "$gateway_step" <<<"$before"; then
+  fail "the accounts kept SYS until IRIS had its ports open"
+fi
 gateway_account "after a refused password"
-healthy || fail "a refused password: SYS is off and the gateway answers, but the container is unhealthy"
+until_healthy "a refused password: SYS is off and the gateway answers, but the container is unhealthy"
 echo "ok   a refused password: _SYSTEM:SYS and CSPSystem:SYS answer 401"
 
 start "$valid" "is the password of"
@@ -96,7 +105,7 @@ start "$valid" "$gateway_step"
 logged "applied at the first start" || fail "older data: the first start was not over"
 gateway_account "older data"
 [ "$(status "$valid")" = 200 ] || fail "older data: the valid password does not sign in"
-healthy || fail "older data: the container is unhealthy"
+until_healthy "older data: the container is unhealthy"
 echo "ok   older data, whose CSPSystem had SYS: it does not work any more, and the gateway does"
 
 # A gateway that never got the password of its account: the next start puts that right. It asks the
@@ -112,7 +121,7 @@ docker stop -t 60 "$name" >/dev/null
 [ $((SECONDS - asked)) -lt 30 ] || fail "a stop waited $((SECONDS - asked)) s for the start-up script"
 start "$valid" "$gateway_step"
 [ "$(status "$valid")" = 200 ] || fail "a gateway without the password: it was not put right"
-healthy || fail "a gateway without the password: put right, but the container is unhealthy"
+until_healthy "a gateway without the password: put right, but the container is unhealthy"
 echo "ok   a gateway without the password of its account: the next start gives it one"
 
 # IRIS cannot tell the gateway a new password, because CSP.ini is mounted read-only: the gateway goes
@@ -126,9 +135,12 @@ start "$valid" "SYS MAY STILL WORK for CSPSystem" -v "$own_ini:$ini:ro"
 if healthy; then fail "a read-only CSP.ini: the container counts as healthy with SYS in force"; fi
 echo "ok   a read-only CSP.ini: the gateway goes on, and the container is unhealthy"
 
-# A hardened IRIS, whose terminal asks for a password: the start can ask it nothing there, so the gateway
-# has to show whether SYS still works for CSPSystem. First it does not, then somebody gives it back.
+# A hardened IRIS, whose terminal asks for a password: once it is up the start can ask it nothing there, so
+# the gateway has to show whether SYS still works for CSPSystem. First it does not. Then somebody gives it
+# back: with a read-only CSP.ini it stays, and the health check says so; otherwise the next start takes it
+# away before IRIS is up, in single-user mode, where the terminal asks for no password.
 start "$valid" "$gateway_step"
+until_healthy "a CSP.ini that can be written again: the container is unhealthy"
 docker exec -i "$name" iris session IRIS -U %SYS >/dev/null <<'OBJECTSCRIPT' || fail "the terminal was not hardened"
 Kill p  Set p("AutheEnabled")=32,sc=##class(Security.Services).Modify("%Service_Terminal",.p)  If 'sc Do $system.Process.Terminate($job,1)
 Halt
@@ -137,8 +149,7 @@ said=$(docker exec -i "$name" iris session IRIS -U %SYS <<<'Write "@@"_"in"' 2>&
 if grep -q '@@in' <<<"$said"; then fail "the terminal does not ask for a password"; fi
 docker stop -t 60 "$name" >/dev/null
 start "$valid" "applied at the first start"
-for _ in $(seq 60); do if healthy; then break; fi; sleep 1; done
-healthy || fail "a hardened IRIS: SYS is off and the gateway answers, but the container is unhealthy"
+until_healthy "a hardened IRIS: SYS is off and the gateway answers, but the container is unhealthy"
 gateway_account "a hardened IRIS"
 docker exec -i "$name" iris session IRIS -U %SYS >/dev/null <<OBJECTSCRIPT || true
 _SYSTEM
@@ -146,11 +157,15 @@ $valid
 Kill p  Set p("Password")="SYS",sc=##class(Security.Users).Modify("CSPSystem",.p)
 Halt
 OBJECTSCRIPT
+docker exec "$name" grep -qE '^Password=(SYS|]]]U1lT)' "$ini" || fail "a hardened IRIS: CSPSystem did not get SYS back for this check"
 docker stop -t 60 "$name" >/dev/null
-start "$valid" "SYS MAY STILL WORK for CSPSystem"
-[ "$(status SYS CSPSystem)" = 403 ] || fail "a hardened IRIS: CSPSystem did not get SYS back for this check"
+start "$valid" "SYS MAY STILL WORK for CSPSystem" -v "$own_ini:$ini:ro"
+[ "$(status SYS CSPSystem)" = 403 ] || fail "a hardened IRIS: SYS does not work for CSPSystem, as this check needs"
 if healthy; then fail "a hardened IRIS: the container counts as healthy with SYS in force"; fi
-echo "ok   a hardened IRIS: healthy while SYS does not work for CSPSystem, and unhealthy when it does"
+start "$valid" "$gateway_step"
+gateway_account "a hardened IRIS whose CSPSystem had SYS again"
+until_healthy "a hardened IRIS whose CSPSystem had SYS again: the container is unhealthy"
+echo "ok   a hardened IRIS: healthy while SYS does not work for CSPSystem, unhealthy when it does, and a start takes it away"
 
 # 44 characters, what openssl rand -base64 32 gives: more than the rules of some versions allow.
 # Taken or refused, SYS must not sign in. Without the volume's marker, so on fresh data.
