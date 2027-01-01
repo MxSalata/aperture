@@ -53,12 +53,14 @@ in_iris() { iris session IRIS -U %SYS $bypass 2>&1; }
 
 # Whether the account's password is SYS: "@@takes-sys 1" or 0. By its stored hash, which is right for
 # an account that is locked or disabled for now too and counts as no failed sign-in; by a sign-in
-# when there is no hash to compare. In a session of its own, because a Login makes it that user's.
+# when there is no hash to compare. No answer when IRIS cannot read its accounts; 0 for one that is not
+# there (error 838). In a session of its own, because a Login makes it that user's.
 takes_sys() {
   APERTURE_ACCOUNT="$1" in_iris <<'OBJECTSCRIPT' | sed -n 's/.*@@takes-sys \([01]\).*/\1/p'
-Set u=$System.Util.GetEnviron("APERTURE_ACCOUNT"),is=""
+Set u=$System.Util.GetEnviron("APERTURE_ACCOUNT"),is="",o=""
 Try { Set o=##class(Security.Users).%OpenId($ZConvert(u,"L")),is=($System.Encryption.PBKDF2("SYS",o.PasswordHashWorkFactor,o.Salt,$Length(o.Password),$Extract(o.PasswordHashAlgorithm,4,*))=o.Password) } Catch e { Set is="" }
-Set:is="" is=''$System.Security.Login(u,"SYS")  Write !,"@@takes-sys ",is,!
+If $IsObject(o) { Set:is="" is=''$System.Security.Login(u,"SYS") } ElseIf '##class(Security.Users).Exists(u,,.sc),$System.Status.GetErrorCodes(sc)=838 { Set is=0 }
+Write:is'="" !,"@@takes-sys ",is,!
 Halt
 OBJECTSCRIPT
 }
@@ -127,7 +129,7 @@ reach_single_user() {
 set_passwords() { # accounts, one per line
   APERTURE_ACCOUNTS="$1" APERTURE_PASSWORD="$password" in_iris <<'OBJECTSCRIPT'
 Set pw=$System.Util.GetEnviron("APERTURE_PASSWORD"),list=$System.Util.GetEnviron("APERTURE_ACCOUNTS")
-For i=1:1:$Length(list,$Char(10)) { Set u=$Piece(list,$Char(10),i)  If '##class(Security.Users).Exists(u) { Write !,"@@absent ",u,!  Continue }  Kill p  Set p("Password")=pw,p("ChangePassword")=0,sc=$System.Security.ValidatePassword(pw,u)  Try { Set:sc sc=##class(Security.Users).Modify(u,.p) } Catch e { Set sc=e.AsStatus() }  If sc { Write !,"@@set ",u,! } Else { Write !,"@@why ",u,": ",$System.Status.GetOneErrorText(sc,1),! } }
+For i=1:1:$Length(list,$Char(10)) { Set u=$Piece(list,$Char(10),i)  If '##class(Security.Users).Exists(u,,.sc),$System.Status.GetErrorCodes(sc)=838 { Write !,"@@absent ",u,!  Continue }  Kill p  Set p("Password")=pw,p("ChangePassword")=0,sc=$System.Security.ValidatePassword(pw,u)  Try { Set:sc sc=##class(Security.Users).Modify(u,.p) } Catch e { Set sc=e.AsStatus() }  If sc { Write !,"@@set ",u,! } Else { Write !,"@@why ",u,": ",$System.Status.GetOneErrorText(sc,1),! } }
 Kill pw,p
 Halt
 OBJECTSCRIPT

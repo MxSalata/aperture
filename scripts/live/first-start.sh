@@ -4,11 +4,11 @@
 # on both ports, without a pause, from before the container starts; on new data, on a new durable
 # directory, and on data of a try-out (SYS in force) that was killed. An account that refuses the
 # password must not make a restart undo what was changed in IRIS since.
-#   scripts/live/first-start.sh aperture-iris:local [new] [durable] [killed] [refused]
+#   scripts/live/first-start.sh aperture-iris:local [new] [durable] [killed] [refused] [cannot]
 set -euo pipefail
 image=${1:?usage: first-start.sh IMAGE [CASE...]}
 cases=("${@:2}")
-[ "${#cases[@]}" -gt 0 ] || cases=(new durable killed refused)
+[ "${#cases[@]}" -gt 0 ] || cases=(new durable killed refused cannot)
 name=aperture-first volume=aperture-first-data net=aperture-first-net
 password=$(openssl rand -hex 12)
 work=$(mktemp -d)
@@ -267,6 +267,20 @@ OBJECTSCRIPT
   password=$first
   asks refused "a restart after one account refused the password"
   echo "ok   one account refused the password: a restart keeps what was changed in IRIS on the others"
+}
+
+# IRIS cannot read its accounts, or not change them: the container ends, since its ports would open with SYS.
+case_cannot() {
+  local harm security=/usr/irissys/mgr/irissecurity
+  for harm in "chmod 000 $security" "chmod 400 $security/IRIS.DAT && chmod 500 $security"; do
+    docker rm -f -v "$name" >/dev/null 2>&1 || true
+    docker run -d --name "$name" -e IRIS_PASSWORD="$password" --entrypoint bash "$image" \
+      -c "$harm && exec /home/irisowner/aperture/start.sh --check-caps false --ISCAgent false" >/dev/null
+    [ "$(timeout 120 docker wait "$name")" = 1 ] || fail "the accounts cannot be changed ($harm), and the container goes on"
+    logged "STOPPED" || fail "the accounts cannot be changed ($harm), and the log does not say why the container ended"
+    if logged "Starting superserver"; then fail "the accounts cannot be changed ($harm), and IRIS opened its ports"; fi
+  done
+  echo "ok   accounts that cannot be changed: the container ends before IRIS opens a port"
 }
 
 for one in "${cases[@]}"; do "case_$one"; done
