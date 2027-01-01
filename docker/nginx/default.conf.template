@@ -22,6 +22,9 @@
 #     proxy_read_timeout 300s;
 #     proxy_hide_header WWW-Authenticate;
 #     add_header X-Aperture-WWW-Authenticate $upstream_http_www_authenticate always;
+#     add_header X-Content-Type-Options "nosniff" always;
+#     add_header Referrer-Policy "no-referrer" always;
+#     add_header Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
 #     proxy_redirect off;
 #   }
 #   location /iris-b/api/monitor/ { proxy_pass http://iris-b:52773/api/monitor/; proxy_hide_header WWW-Authenticate; }
@@ -30,6 +33,9 @@
 #   location /iris-b/api/atelier/  { proxy_pass http://iris-b:52773/api/atelier/;  proxy_read_timeout 300s; proxy_hide_header WWW-Authenticate; }
 #   location /iris-b/api/interop-editors/ { proxy_pass http://iris-b:52773/api/interop-editors/; proxy_hide_header WWW-Authenticate; }
 #   location /iris-b/csp/fhir-management/api/ { proxy_pass http://iris-b:52773/csp/fhir-management/api/; proxy_hide_header WWW-Authenticate; }
+#
+# A location of yours with an add_header of its own repeats all three security headers, as the first one
+# does: without them, what that instance answers could run as a page of this site.
 #
 # Every API a screen reads needs its prefixed location: a path left out reaches the SPA fallback,
 # which answers with index.html, and the screen says the path did not reach IRIS.
@@ -56,9 +62,14 @@ server {
 
   # Security headers. `always` keeps them on error responses; nginx drops server-level
   # add_header directives in any location that declares its own, hence the repeats below.
+  #
+  # The policy here is for what IRIS answers: every proxied location inherits it. The portal reads
+  # those answers with fetch, which the policy does not touch; opened as a page, which would be one
+  # of the portal's own origin, an answer runs no script and reaches nothing. The portal's own page
+  # has its policy in `location /`.
   add_header X-Content-Type-Options "nosniff" always;
   add_header Referrer-Policy "no-referrer" always;
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ${IRIS_ALLOWED_ORIGINS}; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+  add_header Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
 
   # The SysAdmin API, same origin as the app.
   location /api/admin/ {
@@ -76,7 +87,7 @@ server {
     # A location with its own add_header inherits none of the server's: repeat them.
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "no-referrer" always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ${IRIS_ALLOWED_ORIGINS}; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+    add_header Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
     # Location headers of 202 responses are relative on IRIS; keep them.
     proxy_redirect off;
   }
