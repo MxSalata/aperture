@@ -5,11 +5,11 @@
 # directory, and on data of a try-out (SYS in force) that was killed. An account that refuses the
 # password must not make a restart undo what was changed in IRIS since. The password is the one that was
 # given, whatever its characters, from IRIS_PASSWORD and from a file, and SYS itself counts as none.
-#   scripts/live/first-start.sh aperture-iris:local [new] [durable] [killed] [refused] [cannot] [characters] [sys]
+#   scripts/live/first-start.sh aperture-iris:local [new] [durable] [killed] [refused] [cannot] [characters] [sys] [marks]
 set -euo pipefail
 image=${1:?usage: first-start.sh IMAGE [CASE...]}
 cases=("${@:2}")
-[ "${#cases[@]}" -gt 0 ] || cases=(new durable killed refused cannot characters sys)
+[ "${#cases[@]}" -gt 0 ] || cases=(new durable killed refused cannot characters sys marks)
 name=aperture-first volume=aperture-first-data net=aperture-first-net
 password=$(openssl rand -hex 12)
 work=$(mktemp -d)
@@ -286,16 +286,20 @@ case_cannot() {
   echo "ok   accounts that cannot be changed: the container ends before IRIS opens a port"
 }
 
+run_with_file() { # the file's bytes come on stdin
+  cat >"$work/password"
+  chmod 644 "$work/password"
+  run -v "$work/password:/run/secrets/iris_password:ro" -e IRIS_PASSWORD_FILE=/run/secrets/iris_password
+}
+
 # Starts one container with IRIS_PASSWORD and one with a file, and signs in with the password on both ports.
 both_ways() { # words for it
   local way
-  printf '%s\n' "$password" >"$work/password"
-  chmod 644 "$work/password"
   for way in IRIS_PASSWORD IRIS_PASSWORD_FILE; do
     if [ "$way" = IRIS_PASSWORD ]; then
       IRIS_PASSWORD=$password run -e IRIS_PASSWORD
     else
-      run -v "$work/password:/run/secrets/iris_password:ro" -e IRIS_PASSWORD_FILE=/run/secrets/iris_password
+      printf '%s\n' "$password" | run_with_file
     fi
     until_healthy "$1, by $way"
     asks signs-in "$1, by $way"
@@ -318,6 +322,23 @@ case_sys() {
   until_healthy "a restart with IRIS_PASSWORD=SYS"
   asks signs-in "a restart with IRIS_PASSWORD=SYS"
   echo "ok   IRIS_PASSWORD=SYS counts as none: SYS signs in, after a restart too, and the log warns"
+}
+
+# Files as Windows writes them: a mark first, and a carriage return at the end of the line. UTF-16 cannot be
+# read, so it has to count as refused, and not as a password with the mark before it, which nobody would guess.
+case_marks() {
+  local order given=$password
+  printf '\xef\xbb\xbf%s\r\n' "$given" | run_with_file
+  until_healthy "a file in UTF-8 with its mark"
+  asks signs-in "a file in UTF-8 with its mark"
+  for order in LE BE; do
+    printf '\xef\xbb\xbf%s\r\n' "$given" | iconv -f UTF-8 -t "UTF-16$order" | run_with_file
+    until_healthy "a file in UTF-16$order"
+    logged "in UTF-16" || fail "a file in UTF-16$order: the log does not say that it gives no password"
+    if logged "IRIS_PASSWORD is the password of"; then fail "a file in UTF-16$order: the log says that its password was set"; fi
+    password=SYS asks refused "a file in UTF-16$order"
+  done
+  echo "ok   a file with the mark of UTF-8 gives its password; one in UTF-16 counts as refused, and the log says so"
 }
 
 for one in "${cases[@]}"; do "case_$one"; done

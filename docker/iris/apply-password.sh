@@ -166,7 +166,7 @@ before_the_ports() {
   fi
   [ ! -s "$record" ] || [ -z "$todo" ] || say "IRIS_PASSWORD was applied at an earlier start to: $(paste -sd ' ' "$record"). They keep their passwords"
 
-  [ -n "$password" ] || [ -z "$todo" ] || say "the file that IRIS_PASSWORD_FILE names gives no password: it is missing or empty, or the container's user (uid $UID) may not read it"
+  [ -n "$password" ] || [ -z "$todo" ] || say "the file that IRIS_PASSWORD_FILE names gives no password: it is missing, empty or in UTF-16 (save it as UTF-8), or the container's user (uid $UID) may not read it"
 
   # An account without an answer, because the session failed, counts as one that did not take the password.
   [ -z "$todo" ] || answers=$(set_passwords "$todo")
