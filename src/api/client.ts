@@ -227,7 +227,7 @@ const middleware: Middleware = {
         await finalize(request, retried, entry, signIn);
         return retried;
       }
-      // Refresh impossible or failed: the session is over.
+      // Refresh impossible or refused: the session is over on the instance too.
       void session.logout({ reason: 'Your session expired. Please sign in again.', remote: false });
       return response;
     }

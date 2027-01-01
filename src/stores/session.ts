@@ -70,6 +70,10 @@ export interface SessionState {
   sessionKey: string | null;
 
   login(args: LoginArgs): Promise<void>;
+  /**
+   * The next pair of tokens: true once it is here, false when the instance refuses it (the session has
+   * ended there). Rejects when no answer came, which says nothing about the session.
+   */
   refresh(): Promise<boolean>;
   /**
    * Signs out here at once and tells the instance afterwards, in the background. `remote: false`:
@@ -245,6 +249,10 @@ export const BASIC_NOT_KEPT =
 export const NOT_CONFIRMED =
   'Signed out of this tab, but the instance did not confirm it. The session there ends by itself when its tokens expire, by default within 15 minutes.';
 
+/** What a request is told whose session could not be renewed for want of an answer. */
+export const UNANSWERED =
+  "No answer came when this session's token was to be renewed, so this was not done. Try again in a moment.";
+
 /**
  * Why a session ended by itself, and the changes that were still under way then: their answers are
  * dropped with it (`stores/signIn.ts`), so this is the last that is said of them.
@@ -258,19 +266,36 @@ function endedWith(reason: string, changes: string[]): string {
 }
 
 /**
+ * For how long a page that has taken over a session from the page before (a reload, a typed address) asks
+ * for no new tokens. IRIS changes the pair the moment it is asked, and when the page is loaded once more
+ * before the answer is in, the new pair is lost: the next page would present a refresh token that has been
+ * used, and IRIS ends the session for it. Two loads in quick succession are over by then.
+ */
+const TAKEN_OVER_MS = 500;
+/** When this page took its session over; 0 when it began without one. */
+let takenOverAt = 0;
+const stillSettling = () => Math.max(0, takenOverAt + TAKEN_OVER_MS - Date.now());
+
+/**
  * Whether the access token expires within the next 20 seconds: time to refresh it, so that no request
- * goes out with a token that dies on the way.
+ * goes out with a token that dies on the way. A page that has only just taken the session over makes do
+ * with one that lasts five more.
  */
 export function tokenExpiresSoon(s: Pick<SessionState, 'mode' | 'refreshToken' | 'expiresAt'>): boolean {
-  return s.mode === 'jwt' && !!s.refreshToken && !!s.expiresAt && s.expiresAt - Date.now() < 20_000;
+  const spare = stillSettling() ? 5_000 : 20_000;
+  return s.mode === 'jwt' && !!s.refreshToken && !!s.expiresAt && s.expiresAt - Date.now() < spare;
 }
 
 /**
- * The next pair of tokens, or null. It is asked for outside the sign-in's own waits, because the
- * instance rotates the pair whether or not anybody still waits: a sign-out needs the new one to
- * revoke it.
+ * The next pair of tokens, or why there is none: the instance has refused it, or nobody knows, because no
+ * answer came (or one of a gateway, or one cut short). It is asked for outside the sign-in's own waits,
+ * because the instance rotates the pair whether or not anybody still waits: a sign-out needs the new one
+ * to revoke it.
  */
-async function requestTokens(base: string, refreshToken: string): Promise<JwtTokens | null> {
+async function requestTokens(
+  base: string,
+  refreshToken: string,
+): Promise<JwtTokens | 'refused' | 'unanswered'> {
   try {
     const res = await fetch(`${base}/refresh`, {
       method: 'POST',
@@ -278,11 +303,11 @@ async function requestTokens(base: string, refreshToken: string): Promise<JwtTok
       credentials: 'omit',
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return res.status < 500 ? 'refused' : 'unanswered';
     const tokens = tokensFromLoginBody(await readJson(res));
-    return tokens && { ...tokens, refreshToken: tokens.refreshToken ?? refreshToken };
+    return tokens ? { ...tokens, refreshToken: tokens.refreshToken ?? refreshToken } : 'unanswered';
   } catch {
-    return null;
+    return 'unanswered';
   }
 }
 
@@ -517,11 +542,23 @@ export const useSession = create<SessionState>()(
         if (s.mode !== 'jwt' || !s.refreshToken) return false;
         const signIn = currentSignIn();
         if (refreshing?.of === signIn) return refreshing.done;
-        const tokens = requestTokens(apiBase(s.baseUrl), s.refreshToken);
-        const done = tokens.then((t) => {
+        const url = apiBase(s.baseUrl);
+        const { refreshToken } = s;
+        const settling = stillSettling();
+        const answer = settling
+          ? new Promise((resolve) => setTimeout(resolve, settling)).then(() =>
+              // Signed out meanwhile: the pair in hand is the one to revoke.
+              signIn.over ? 'unanswered' : requestTokens(url, refreshToken),
+            )
+          : requestTokens(url, refreshToken);
+        const tokens = answer.then((t) => (typeof t === 'string' ? null : t));
+        const done = answer.then((t) => {
           if (refreshing?.of === signIn) refreshing = null;
           // Signed out (or into another session) while the refresh was in flight: do not bring it back.
-          if (!t || signIn.over || get().refreshToken !== s.refreshToken) return false;
+          if (signIn.over || get().refreshToken !== refreshToken) return false;
+          if (t === 'unanswered')
+            throw new ApiError({ status: 0, url: `${url}/refresh`, method: 'POST', summary: UNANSWERED });
+          if (t === 'refused') return false;
           set({ accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt });
           return true;
         });
@@ -599,6 +636,9 @@ export const useSession = create<SessionState>()(
             info: null,
           } as SessionState;
         return p as SessionState;
+      },
+      onRehydrateStorage: () => (s) => {
+        takenOverAt = s?.status === 'authenticated' ? Date.now() : 0;
       },
     },
   ),

@@ -104,6 +104,10 @@ login(auth = auto)
     token's lifetime (`exp - iat`) on the browser's clock, so clock skew cannot make every request
     refresh; and reactively once on a `401` (the original body is stashed per request id so the
     retry can resend it). Concurrent refreshes are de-duplicated with a shared promise;
+  - a page that takes a session over from the page before (a reload, a typed address) asks for no new pair
+    in its first half second, and uses the token in hand while that lasts five more seconds: when it is
+    loaded once more before the answer is in, the new pair is lost, and the next page would present a used
+    refresh token. A reload that hits a later refresh in the moment it is under way still ends the session;
   - a `401` for a request sent with a token that is no longer the current one is stale (a refresh
     finished while it was in flight): it is retried with the current token, never answered with a
     second refresh, which would revoke the token every other request just switched to;
@@ -117,7 +121,10 @@ login(auth = auto)
     a replaced one, and ends both tokens; a `401` means that it no longer knows the session
     (`e2e/live/sign-out.spec.ts`). It waits ten seconds at most for that refresh and ten for the answer.
     When none comes, the login page says so, and that the session there ends when its tokens expire.
-  If the refresh fails the session ends with a reason that the login page shows.
+  If the refresh is refused the session ends with a reason that the login page shows. If it gets no answer
+  (the network, a gateway's 502, an answer cut short) the request fails and the session stays: the next
+  request refreshes again. When IRIS had taken the first refresh after all, it refuses the second and ends
+  the session with all its tokens, so none of them lives on unseen.
 - **Basic.** Credentials are sent on every request. Because the browser would otherwise show its
   native login dialog on a `401` with `WWW-Authenticate: Basic`, nginx strips that header
   (`proxy_hide_header WWW-Authenticate`) and fetches are made with `credentials: 'omit'`.

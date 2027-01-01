@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { sessionFetch } from '../sessionFetch';
-import { resetClients } from '../client';
+import { api, call, resetClients } from '../client';
 import { server } from '@/mocks/node';
 import { resetDb } from '@/mocks/db';
 import { queryClient } from '@/query';
 import { ApiError, RefusedError } from '@/lib/errors';
 import { useHealth } from '@/stores/health';
-import { useSession } from '@/stores/session';
+import { UNANSWERED, useSession } from '@/stores/session';
 
 const signIn = (auth: 'jwt' | 'basic' = 'jwt') =>
   useSession
@@ -61,6 +61,74 @@ describe('sessionFetch', () => {
     expect(e).toBeInstanceOf(RefusedError);
     await expect.poll(() => useSession.getState().status).toBe('anonymous');
     expect(useSession.getState().endedReason).toMatch(/session expired/);
+  });
+
+  describe('when a refresh after a 401 gets no answer', () => {
+    const lost: [string, () => Response | Promise<Response>][] = [
+      ['the network fails', () => HttpResponse.error()],
+      ['a gateway answers for the instance', () => new HttpResponse('Bad Gateway', { status: 502 })],
+      [
+        'the answer is cut short',
+        () => new HttpResponse('{"access_token":"ey', { headers: { 'Content-Type': 'application/json' } }),
+      ],
+    ];
+    const clients: [string, () => Promise<unknown>][] = [
+      ['sessionFetch', () => sessionFetch('/api/interop-editors/info')],
+      ['the SysAdmin client', () => call(api().GET('/v2/databases'))],
+    ];
+    const cases = clients.flatMap(([who, ask]) =>
+      lost.map(([why, answer]) => [who, why, ask, answer] as const),
+    );
+
+    it.each(cases)('%s keeps the session: %s', async (_who, _why, ask, answer) => {
+      await signIn();
+      const tokens = () => {
+        const { accessToken, refreshToken } = useSession.getState();
+        return { accessToken, refreshToken };
+      };
+      const before = tokens();
+      const refused = () => new HttpResponse(null, { status: 401 });
+      server.use(
+        http.get('*/api/interop-editors/info', refused, { once: true }),
+        http.get('*/api/admin/v2/databases', refused, { once: true }),
+        http.post('*/api/admin/refresh', answer, { once: true }),
+      );
+      await expect(ask()).rejects.toMatchObject({
+        status: 0,
+        summary: expect.stringContaining(UNANSWERED) as string,
+      });
+      expect(useSession.getState().status).toBe('authenticated');
+      expect(tokens()).toEqual(before);
+      expect(useHealth.getState().reachable).toBe(false);
+      await expect(ask()).resolves.toBeTruthy();
+    });
+
+    it.each(clients)('%s ends it when IRIS had taken that refresh', async (_who, ask) => {
+      await signIn();
+      const { accessToken } = useSession.getState();
+      const refresh = 'http://iris.test/api/admin/refresh';
+      let next = '';
+      server.use(
+        http.post(
+          refresh,
+          async ({ request }) => {
+            const answer = await fetch(refresh, { method: 'POST', body: await request.text() });
+            next = ((await answer.json()) as { access_token: string }).access_token;
+            return HttpResponse.error();
+          },
+          { once: true },
+        ),
+        http.get('*/api/interop-editors/info', () => new HttpResponse(null, { status: 401 })),
+      );
+      const info = async (token: string | null) =>
+        (await fetch('http://iris.test/api/admin/info', { headers: { Authorization: `Bearer ${token}` } }))
+          .status;
+      useSession.setState({ expiresAt: Date.now() + 10_000 });
+      await ask().catch(() => undefined);
+      await expect.poll(() => useSession.getState().status).toBe('anonymous');
+      // Neither the pair this tab had nor the one it never saw is good for anything now.
+      expect([await info(accessToken), await info(next)]).toEqual([401, 401]);
+    });
   });
 
   it('does not resend a password a Basic session was refused with', async () => {

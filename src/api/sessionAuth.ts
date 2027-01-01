@@ -9,15 +9,17 @@ import type { SignIn } from '@/stores/signIn';
  */
 export async function authorizationFor(signIn: SignIn): Promise<string | null> {
   const session = useSession.getState();
-  // Refreshed shortly before the access token expires, rather than after a 401.
-  if (tokenExpiresSoon(session)) await signIn.wait(session.refresh());
+  // Refreshed shortly before the access token expires, rather than after a 401. When no answer comes, the
+  // request goes out with the token in hand, which may still be good, and the instance decides.
+  if (tokenExpiresSoon(session)) await signIn.wait(session.refresh().catch(() => false));
   signIn.check();
   return useSession.getState().authorizationHeader();
 }
 
 /**
- * After a 401 to a request sent with `sentWith`: what to send it again with, or null when the session
- * cannot be renewed. IRIS revokes an access token the moment it issues the next one, so a request sent
+ * After a 401 to a request sent with `sentWith`: what to send it again with, or null when the instance
+ * refuses to renew the session. It throws when no answer to that came: the session may go on, and when IRIS
+ * did take the refresh, the next one ends it there and here. IRIS revokes an access token the moment it issues the next one, so a request sent
  * just before a refresh finished comes back 401 although the session is fine. It gets the current
  * token: refreshing again would revoke the token every other request just moved to.
  */

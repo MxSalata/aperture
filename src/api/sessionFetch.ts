@@ -19,7 +19,8 @@ import { authorizationFor, renewedAuthorization } from './sessionAuth';
  *
  * The token is refreshed as the SysAdmin client does it (`api/client.ts`): shortly before it expires,
  * and once after a 401, unless a refresh finished while the request was out, in which case it is
- * simply resent with the newer token. A refresh that fails ends the session, as there. A second 401
+ * simply resent with the newer token. A refresh that is refused ends the session, as there; one that gets
+ * no answer fails the request and leaves the session, for the next request to ask again. A second 401
  * is that application's refusal, not the end of the session: it is reported as final (`RefusedError`,
  * which nothing retries) and the session goes on. Answers count for reachability as the SysAdmin
  * client's do, and a success that is not JSON (the SPA's own page, from a path no proxy sends to
