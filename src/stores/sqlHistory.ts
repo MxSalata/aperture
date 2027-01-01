@@ -3,12 +3,15 @@ import { safeSessionStorage } from './storage';
 
 const KEY = 'aperture.sql.history';
 
-/** A statement that may carry a password (`CREATE USER x IDENTIFY BY secret`, `IDENTIFIED BY`, `SET PASSWORD`). */
-const SECRET = /\bIDENTIF(?:Y|IED)\s+BY\b|\bPASSWORD\b/i;
+/**
+ * A statement that may carry a secret: `CREATE USER x IDENTIFY BY secret`, `IDENTIFIED BY`, `SET PASSWORD`, and a
+ * name that says so in any part of it, such as a column `UserPassword` or `ApiKey`.
+ */
+const SECRET = /\bIDENTIF(?:Y|IED)\b|PASSWORD|PASSWD|PASSPHRASE|PWD|SECRET|TOKEN|API_?KEY/i;
 
 /**
  * The SQL explorer's recent statements (the last 20), kept in this tab's sessionStorage so they
- * survive a reload. A statement that may carry a password is not kept: passwords stay in memory
+ * survive a reload. A statement that may carry a secret is not kept: passwords stay in memory
  * only (`stores/mgmntAuth.ts`). Forgotten at sign-out, so the next account on the tab does not see
  * them.
  */

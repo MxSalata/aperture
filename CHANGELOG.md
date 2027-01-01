@@ -31,8 +31,10 @@
 - **The Activity screen shows only your own account's audit records as the evidence of a change,** and no longer a record of somebody
   reading the audit log.
 - A name in a link that is very long, or encoded many times over, is refused at once. It could hold the tab for a quarter of a minute.
-- The description of a REST service whose schemas refer to themselves no longer freezes the tab. Its example body shows such a schema
-  once, and stops there.
+- The description of a REST service whose schemas refer to themselves, or name a large example many times over, no longer freezes the
+  tab. Its example body shows such a schema once, and stops there.
+- The SQL screen's recent statements keep none that names a secret in any part of a name, such as `UserPassword` or `ApiKey`. Until now
+  only the word `PASSWORD` by itself and `IDENTIFIED BY` counted.
 
 **Dependencies:** @tanstack/react-query 5.108.11, @tanstack/react-table 9.3.8; in GitHub's checks actions/setup-node 7.2.0.
 

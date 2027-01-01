@@ -22,6 +22,10 @@ describe("the SQL explorer's recent statements", () => {
     add("ALTER USER ada identified  by 'other'");
     add('CREATE USER bob IDENTIFY BY secret');
     add("SET PASSWORD = 'x'");
+    add("CREATE USER eve IDENTIFIED/**/BY 'secret'");
+    add("UPDATE App.Users SET UserPassword = 'x' WHERE ID = 1");
+    add("CALL App.SetPwd('ada', 'x')");
+    add("INSERT INTO App.Link (Api_Key) VALUES ('x')");
     expect(useSqlHistory.getState().statements).toEqual([]);
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
