@@ -34,39 +34,58 @@ describe('auditSubject', () => {
 });
 
 describe('matchAuditRecords', () => {
+  const me = '_SYSTEM';
   const records = [
-    { Event: 'UserChange', Description: 'User jdoe modified', EventData: 'Comment' },
-    { Event: 'UserChange', Description: 'User ops modified', EventData: '' },
-    { Event: 'Login', Description: 'jdoe logged in', EventData: '' },
-    { Event: 'RoleChange', Description: 'Role Clinician modified', EventData: 'Resources' },
+    { Username: me, Event: 'UserChange', Description: 'User jdoe modified', EventData: 'Comment' },
+    { Username: me, Event: 'UserChange', Description: 'User ops modified', EventData: '' },
+    { Username: me, Event: 'Login', Description: 'jdoe logged in', EventData: '' },
+    { Username: me, Event: 'RoleChange', Description: 'Role Clinician modified', EventData: 'Resources' },
   ];
   it('keeps the expected event that names the subject', () => {
-    const m = matchAuditRecords(records, { events: ['UserChange'], eventType: '%Security' }, 'jdoe');
+    const m = matchAuditRecords(records, { events: ['UserChange'], eventType: '%Security' }, 'jdoe', me);
     expect(m).toEqual([records[0]]);
   });
   it('keeps every expected event when the request named no subject', () => {
-    const m = matchAuditRecords(records, { events: ['UserChange'], eventType: '%Security' }, null);
+    const m = matchAuditRecords(records, { events: ['UserChange'], eventType: '%Security' }, null, me);
     expect(m).toHaveLength(2);
   });
   it('matches case-insensitively in the description or the event data', () => {
-    const m = matchAuditRecords(records, { events: ['RoleChange'], eventType: '%Security' }, 'clinician');
+    const m = matchAuditRecords(records, { events: ['RoleChange'], eventType: '%Security' }, 'clinician', me);
     expect(m).toEqual([records[3]]);
   });
   it('accepts any event when the expectation lists none', () => {
-    expect(matchAuditRecords(records, { events: [], eventType: '%Security' }, 'jdoe')).toHaveLength(2);
+    expect(matchAuditRecords(records, { events: [], eventType: '%Security' }, 'jdoe', me)).toHaveLength(2);
   });
   it('matches the subject as a whole name, not as a substring', () => {
     const recs = [
-      { Event: 'UserChange', Description: 'User devops modified' },
-      { Event: 'UserChange', Description: 'User ops modified.' },
-      { Event: 'UserChange', Description: 'User john.doe modified' },
-      { Event: 'RoleChange', Description: 'Role %Manager modified' },
+      { Username: me, Event: 'UserChange', Description: 'User devops modified' },
+      { Username: me, Event: 'UserChange', Description: 'User ops modified.' },
+      { Username: me, Event: 'UserChange', Description: 'User john.doe modified' },
+      { Username: me, Event: 'RoleChange', Description: 'Role %Manager modified' },
     ];
     const any = { events: [], eventType: '%Security' };
-    expect(matchAuditRecords(recs, any, 'ops').map((r) => r.Description)).toEqual(['User ops modified.']);
-    expect(matchAuditRecords(recs, any, 'john')).toEqual([]);
-    expect(matchAuditRecords(recs, any, 'john.doe')).toHaveLength(1);
-    expect(matchAuditRecords(recs, any, 'a')).toEqual([]);
-    expect(matchAuditRecords(recs, any, '%Manager')).toHaveLength(1);
+    expect(matchAuditRecords(recs, any, 'ops', me).map((r) => r.Description)).toEqual(['User ops modified.']);
+    expect(matchAuditRecords(recs, any, 'john', me)).toEqual([]);
+    expect(matchAuditRecords(recs, any, 'john.doe', me)).toHaveLength(1);
+    expect(matchAuditRecords(recs, any, 'a', me)).toEqual([]);
+    expect(matchAuditRecords(recs, any, '%Manager', me)).toHaveLength(1);
+  });
+  it("never takes another account's record for the evidence of a change", () => {
+    const own = { Username: '_System', Event: 'UserChange', Description: 'Modify User jdoe' };
+    const others = [
+      { Username: 'ops', Event: 'UserChange', Description: 'Modify User jdoe' },
+      { Event: 'UserChange', Description: 'Modify User jdoe' },
+    ];
+    const userChange = { events: ['UserChange'], eventType: '%Security' };
+    expect(matchAuditRecords([...others, own], userChange, 'jdoe', me)).toEqual([own]);
+    expect(matchAuditRecords([...others, own], userChange, null, me)).toEqual([own]);
+    expect(matchAuditRecords(others, { events: [], eventType: '%Security' }, null, me)).toEqual([]);
+  });
+  it('does not take the reading of the audit log for a change', () => {
+    // IRIS 2026.2 writes one for each look-up, in the name of whoever looks.
+    const read = { Username: me, Event: 'AuditReport', Description: 'List Query' };
+    const change = { Username: me, Event: 'WalletChange', Description: 'Modify' };
+    const any = { events: [], eventType: '%Security' };
+    expect(matchAuditRecords([read, change], any, null, me)).toEqual([change]);
   });
 });

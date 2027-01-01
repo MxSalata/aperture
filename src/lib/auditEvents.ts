@@ -54,27 +54,35 @@ export const AUDIT_WINDOW_MS = 5 * 60_000;
 
 interface RecordLike {
   Event?: string;
+  Username?: string;
   Description?: string;
   EventData?: string;
 }
 
+/** What IRIS writes when somebody reads the audit log, as this look-up does: the evidence of no change. */
+const READ_OF_THE_LOG = 'AuditReport';
+
 /**
- * Records that plausibly belong to a change: the expected event, and the subject named in
- * the description or the event data when the request named one. The subject must appear as
- * a whole name: user "a" is not in "Role %Manager modified", and "ops" not in "devops".
+ * Records that plausibly belong to a change `username` sent: its own, the expected event, and the
+ * subject named in the description or the event data when the request named one. The subject must
+ * appear as a whole name: user "a" is not in "Role %Manager modified", and "ops" not in "devops".
+ * Not every request names one, and then another account's change in the same minutes would do.
  */
 export function matchAuditRecords<T extends RecordLike>(
   records: T[],
   expect: AuditExpectation,
   subject: string | null,
+  username: string,
 ): T[] {
+  const account = username.toLowerCase();
   const escaped = subject?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // Names may hold %, _, / and . (%Manager, /api/admin, john.doe): other characters, or a full
   // stop that ends the sentence, delimit one.
   const named = escaped ? new RegExp(`(^|[^\\w%./-])${escaped}($|[^\\w%./-]|\\.(?=\\s|$))`, 'i') : null;
   return records.filter(
     (r) =>
-      (expect.events.length === 0 || expect.events.includes(r.Event ?? '')) &&
+      r.Username?.toLowerCase() === account &&
+      (expect.events.length ? expect.events.includes(r.Event ?? '') : r.Event !== READ_OF_THE_LOG) &&
       (!named || named.test(`${r.Description ?? ''}\n${r.EventData ?? ''}`)),
   );
 }

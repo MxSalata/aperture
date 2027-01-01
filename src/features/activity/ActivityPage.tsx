@@ -34,6 +34,7 @@ import {
   type AuditExpectation,
 } from '@/lib/auditEvents';
 import { useActivity, type ActivityEntry } from '@/stores/activity';
+import { useSession } from '@/stores/session';
 
 const METHOD_COLOR: Record<string, string> = { POST: 'indigo', PUT: 'orange', DELETE: 'red', PATCH: 'grape' };
 
@@ -70,6 +71,8 @@ export default function ActivityPage() {
       const expect = auditExpectation(entry.method, entry.path);
       if (!expect) return;
       const token = ++lookup.current;
+      // Whose tab this is: another account's sign-in would have cleared these entries.
+      const username = useSession.getState().username ?? '';
       const subject = auditSubject(entry.query);
       setEvidence({ entry, expect, subject, status: 'running', returned: 0, matches: [], best: null });
       try {
@@ -86,7 +89,7 @@ export default function ActivityPage() {
         const id = await jobIdFromResponse(response, data);
         if (!id) throw new Error('The server accepted the audit query but returned no task to follow.');
         const records = (await awaitAsyncResult<AuditRow[]>(id)) ?? [];
-        const matches = matchAuditRecords(records, expect, subject);
+        const matches = matchAuditRecords(records, expect, subject, username);
         const best = closest(matches, entry.at);
         if (best) bind(entry.id, { index: String(best.AuditIndex), event: best.Event ?? '' });
         if (token !== lookup.current) return;
@@ -310,10 +313,17 @@ export default function ActivityPage() {
                 {ev.best.Description}
               </Alert>
             ) : null}
+            {ev.status === 'done' && ev.best && !ev.subject ? (
+              <Text size="xs" c="dimmed">
+                This request names nothing a record could be compared with: this is the nearest one of a
+                change by the same account.
+              </Text>
+            ) : null}
             {ev.status === 'done' && !ev.best ? (
               <Alert color="yellow" variant="light" title="No matching audit record">
                 <Text size="sm">
-                  Nothing in the window names this change. Either the event is not enabled under{' '}
+                  No record of this account in the window names this change. Either the event is not enabled
+                  under{' '}
                   <Anchor component={Link} to="/security/audit" size="sm">
                     Audit → Events
                   </Anchor>

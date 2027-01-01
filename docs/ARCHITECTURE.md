@@ -637,7 +637,7 @@ Three rules sit at the render boundary rather than in individual screens:
   witness, since it reports every task as active (see `lib/quirks.ts`, `task-list-suspended-false`). The Activity screen can match a security write to the
   `%System/%Security/<Event>` audit record that proves it: `lib/auditEvents.ts` maps the request
   path to the event, the audit log is queried as an asynchronous task around the request time, and
-  the closest matching record is shown next to the HTTP result.
+  the closest matching record of the same account is shown next to the HTTP result.
 - **No change locks everyone out of security.** Editing a user's roles, disabling or deleting a
   user, editing a role's resources or granted roles and deleting a role are judged before they run
   (`features/security/adminGuard.ts`): an account administers security when it is enabled and one
